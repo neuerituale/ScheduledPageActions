@@ -1,0 +1,126 @@
+<?php
+
+/**
+ * COPYRIGHT NOTICE
+ * Copyright (c) 2022 Neue Rituale GbR
+ * @author NR <code@neuerituale.com>
+ * @license MIT
+ */
+
+namespace ProcessWire;
+
+/**
+ * Admin overview of all scheduled page actions
+ */
+class ProcessScheduledPageActions extends Process implements Module {
+
+	public static function getModuleInfo() {
+		return [
+			'title' => __('Scheduled Page Actions'),
+			'summary' => __('Overview of all scheduled page actions.'),
+			'author' => 'Neue Rituale',
+			'version' => 102,
+			'icon' => 'clock-o',
+			'requires' => ['ScheduledPageActions'],
+			'permission' => 'scheduled-page-actions',
+			'singular' => true,
+			'autoload' => false,
+			'page' => [
+				'name' => 'scheduled-page-actions',
+				'parent' => 'setup',
+				'title' => 'Scheduled Actions',
+			],
+		];
+	}
+
+	protected function module(): ScheduledPageActions {
+		return $this->wire()->modules->get('ScheduledPageActions');
+	}
+
+	public function init() {
+		parent::init();
+		$config = $this->wire()->config;
+		$config->styles->add($config->urls->ScheduledPageActions . 'ScheduledPageActions.css');
+		$config->scripts->add($config->urls->ScheduledPageActions . 'ScheduledPageActions.js');
+	}
+
+	/**
+	 * Overview
+	 *
+	 * @return array
+	 *
+	 */
+	public function ___execute() {
+		$module = $this->module();
+		$actions = $module->findActions();
+		return [
+			'module' => $module,
+			'actions' => $actions,
+			'table' => $actions->count() ? $module->renderTable($actions) : '',
+		];
+	}
+
+	/**
+	 * Execute a single action now
+	 *
+	 */
+	public function ___executeExecute() {
+		$module = $this->module();
+		$action = $this->getRequestedAction();
+
+		if(!$action->isDone() && $module->isActionAllowed($action->name, $action->page)) {
+			if($module->executeAction($action)) {
+				$this->message(sprintf($this->_('The action “%s” was executed.'), $module->getActionLabel($action->name)));
+			} else {
+				$this->error(sprintf($this->_('The action “%s” failed: %s'), $module->getActionLabel($action->name), $action->error));
+			}
+			$module->cleanup();
+		} else {
+			$this->error($this->_('This action can not be executed.'));
+		}
+
+		$this->redirectBack($action);
+	}
+
+	/**
+	 * Delete a single action
+	 *
+	 */
+	public function ___executeDelete() {
+		$action = $this->getRequestedAction();
+		if($this->module()->deleteActions([$action->id])) $this->message($this->_('Action deleted.'));
+		$this->redirectBack($action);
+	}
+
+	/**
+	 * @return Action
+	 *
+	 */
+	protected function getRequestedAction(): Action {
+		$this->checkToken();
+		$id = (int) $this->wire()->input->urlSegment2;
+		$action = $id ? $this->module()->findAction($id) : null;
+		if(!$action) {
+			$this->error($this->_('Action not found.'));
+			$this->wire()->session->location($this->wire()->page->url);
+		}
+		return $action;
+	}
+
+	protected function checkToken() {
+		$csrf = $this->wire()->session->CSRF;
+		$value = (string) $this->wire()->input->get($csrf->getTokenName());
+		if(!hash_equals((string) $csrf->getTokenValue(), $value)) {
+			$this->error($this->_('Invalid request, please try again.'));
+			$this->wire()->session->location($this->wire()->page->url);
+		}
+	}
+
+	protected function redirectBack(Action $action) {
+		$page = $action->page;
+		if($this->wire()->input->get('return') === 'page' && $page->id && $page->editable()) {
+			$this->wire()->session->location($page->editUrl . '#' . ScheduledPageActions::tabId);
+		}
+		$this->wire()->session->location($this->wire()->page->url);
+	}
+}

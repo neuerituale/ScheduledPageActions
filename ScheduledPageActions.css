@@ -1,0 +1,134 @@
+/*
+ * Colors use the design tokens of AdminThemeBridge (--pw-*, --popover …) when available,
+ * the values after the comma are the defaults for AdminThemeUikit and other themes.
+ */
+
+/* Table */
+.ScheduledPageActionsTable td { vertical-align: top; }
+
+/* AdminThemeBridge lets tables in markup fields bleed to the card edges (also at the bottom),
+   but the notes follow the table here */
+.Inputfields > .InputfieldMarkup > .InputfieldContent > table.ScheduledPageActionsTable { margin-bottom: 1rem; }
+
+/* Column widths: status and buttons as narrow as possible, dates don't wrap,
+   the remaining space goes to the action (page edit) or the page (overview) */
+.ScheduledPageActionsTable .col-status,
+.ScheduledPageActionsTable .col-buttons { width: 1%; white-space: nowrap; }
+.ScheduledPageActionsTable .col-date,
+.ScheduledPageActionsTable .col-created { white-space: nowrap; }
+.ScheduledPageActionsTable .col-template { white-space: nowrap; }
+.ScheduledPageActionsTable th.col-status { padding-right: 24px; }
+.ScheduledPageActionsTable .detail { opacity: .7; font-size: .9em; }
+.ScheduledPageActionsTable .has-tooltip { cursor: help; }
+
+.ScheduledPageActionsStatus {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 10px;
+	font-size: .85em;
+	white-space: nowrap;
+	border: 1px solid transparent;
+	background: var(--pw-surface-2, #e6e6e6);
+	color: var(--pw-text, #333);
+}
+.ScheduledPageActionsStatus.is-pending { background: rgba(59, 130, 246, .14); border-color: rgba(59, 130, 246, .3); color: #3b82f6; }
+.ScheduledPageActionsStatus.is-due {
+	background: var(--pw-status-warning-bg, #fff1cc);
+	border-color: var(--pw-status-warning-border, transparent);
+	color: var(--pw-status-warning-fg, #7a5300);
+}
+.ScheduledPageActionsStatus.is-done {
+	background: var(--pw-status-success-bg, #ddf5e0);
+	border-color: var(--pw-status-success-border, transparent);
+	color: var(--pw-status-success-fg, #1d6a2a);
+}
+.ScheduledPageActionsStatus.is-failed {
+	background: var(--pw-status-error-bg, #ffe0e0);
+	border-color: var(--pw-status-error-border, transparent);
+	color: var(--pw-status-error-fg, #a00000);
+}
+
+.ScheduledPageActionsTable tr.is-done td:not(:last-child) { opacity: .6; }
+
+.ScheduledPageActionsButtons { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+.ScheduledPageActionsButton { display: inline-block; padding: 2px 4px; font-size: 1.15em; line-height: 1; }
+.ScheduledPageActionsTable td:last-child { text-align: right; }
+
+.ScheduledPageActionsTable tr.is-marked-delete td { text-decoration: line-through; opacity: .5; }
+.ScheduledPageActionsTable tr.is-marked-delete td:last-child { text-decoration: none; opacity: 1; }
+.ScheduledPageActionsTable tr.is-marked-delete .ScheduledPageActionsDeleteToggle { color: var(--destructive, #e50000); }
+
+/* New (unsaved) rows */
+.ScheduledPageActionsTable tr.ScheduledPageActionsPlaceholder { display: none; }
+.ScheduledPageActionsStatus.is-new { background: rgba(124, 58, 237, .14); border-color: rgba(139, 92, 246, .3); color: #8b5cf6; }
+.ScheduledPageActionsTable tr.is-new td { background: rgba(124, 58, 237, .04); }
+
+/* Input row (table footer) */
+.ScheduledPageActionsTable tfoot td { vertical-align: middle; padding-top: 12px; border-top: 1px solid var(--pw-line, #e5e5e5); }
+.ScheduledPageActionsStatus.is-add { background: transparent; border: 1px dashed var(--pw-input-border, #b5bfcc); color: inherit; }
+.ScheduledPageActionsInputs { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.ScheduledPageActionsInputs input,
+.ScheduledPageActionsInputs select { width: auto !important; flex: 0 1 auto; min-width: 0; }
+.ScheduledPageActionsInputs select { min-width: 140px; }
+.ScheduledPageActionsInputs .ScheduledPageActionsHelp { flex: 0 0 auto; }
+.ScheduledPageActionsInfo { opacity: .6; }
+.ScheduledPageActionsHelp {
+	border: 0;
+	background: transparent;
+	padding: 4px;
+	font-size: 1.25em;
+	line-height: 1;
+	color: inherit;
+	opacity: .6;
+	cursor: pointer;
+}
+.ScheduledPageActionsHelp:hover, .ScheduledPageActionsHelp:focus-visible { opacity: 1; }
+
+/* Help overlay */
+.ScheduledPageActionsDialog {
+	width: min(560px, calc(100vw - 32px));
+	max-height: calc(100vh - 64px);
+	padding: 20px 24px 24px;
+	border: 1px solid var(--pw-line, transparent);
+	border-radius: var(--radius-lg, 6px);
+	background: var(--popover, #fff);
+	color: var(--popover-foreground, #333);
+	box-shadow: var(--shadow-lg, 0 10px 40px rgba(0, 0, 0, .25));
+	text-align: left;
+	white-space: normal;
+}
+.ScheduledPageActionsDialog::backdrop { background: rgba(20, 30, 45, .45); }
+.ScheduledPageActionsDialogHeader h3 { color: inherit; }
+.ScheduledPageActionsDialogHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ScheduledPageActionsDialogHeader h3 { margin: 0; }
+.ScheduledPageActionsDialogClose { border: 0; background: transparent; font-size: 1.2em; padding: 4px; cursor: pointer; color: inherit; opacity: .6; }
+.ScheduledPageActionsDialogClose:hover { opacity: 1; }
+.ScheduledPageActionsDialog > p.detail { margin: 4px 0 14px; opacity: .7; }
+.ScheduledPageActionsHelpList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ScheduledPageActionsHelpList li { margin: 0; }
+.ScheduledPageActionsHelpItem {
+	display: block;
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid var(--pw-line, #e2e6ec);
+	border-radius: var(--radius-md, 4px);
+	background: var(--pw-surface, #fff);
+	text-align: left;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+.ScheduledPageActionsHelpItem:hover, .ScheduledPageActionsHelpItem:focus-visible { border-color: var(--pw-input-border, #9aa7b8); background: var(--pw-surface-2, #f7f9fb); }
+.ScheduledPageActionsHelpItem strong { display: block; }
+.ScheduledPageActionsHelpItem span { display: block; margin-top: 2px; font-size: .9em; line-height: 1.4; opacity: .75; }
+.ScheduledPageActionsAddButton:disabled { opacity: .45; cursor: not-allowed; }
+.ScheduledPageActionsTable tfoot button.ScheduledPageActionsAddButton { margin: 0 !important; white-space: nowrap; }
+
+/* Module config */
+.ScheduledPageActionsCode { white-space: pre-wrap; word-break: break-all; }
+
+/* Module config: details next to the trigger */
+.ScheduledPageActionsTriggerInfo p { margin: 0 0 .5em; }
+.ScheduledPageActionsTriggerInfo p.detail { opacity: .8; }
+.ScheduledPageActionsInterval { margin-top: 1em; }
+.ScheduledPageActionsInterval label { display: block; margin-bottom: .5em; }

@@ -1,0 +1,29 @@
+{
+    "name": "nr/scheduledpageactions",
+    "type": "pw-module",
+    "description": "Schedule actions like publish, unpublish or hide for ProcessWire pages",
+    "keywords": [ "processwire", "module", "schedule", "publish", "cronjob" ],
+    "homepage": "https://github.com/neuerituale/ScheduledPageActions",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Neue Rituale",
+            "email": "code@neuerituale.com",
+            "homepage": "https://neuerituale.com/",
+            "role": "Developer"
+        }
+    ],
+    "minimum-stability": "beta",
+    "require": {
+        "php": ">=7.4",
+        "hari/pw-module": "~1.0"
+    },
+    "suggest": {
+        "nr/processcronjobs": "Manage the execution of the scheduled page actions as cron job"
+    },
+    "config": {
+        "allow-plugins": {
+            "hari/pw-module": true
+        }
+    }
+}

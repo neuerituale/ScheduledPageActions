@@ -1,0 +1,1448 @@
+<?php
+
+/**
+ * COPYRIGHT NOTICE
+ * Copyright (c) 2022 Neue Rituale GbR
+ * @author NR <code@neuerituale.com>
+ * @license MIT
+ */
+
+namespace ProcessWire;
+
+/**
+ * Scheduled Page Actions
+ *
+ * Schedule actions like publish, unpublish, hide … for pages and execute them
+ * via LazyCron, ProcessCronJobs or a real cron job (cron.php).
+ *
+ * @property string $trigger lazyCron|processCronJobs|external
+ * @property string $interval LazyCron interval name, e.g. "everyMinute"
+ * @property int $ttl Days after which executed actions are deleted (-1 = never)
+ * @property array $templates IDs of templates which can have scheduled actions
+ * @property array $actions Names of enabled actions
+ * @property string $knownActions Comma separated names of all actions registered when the config was saved
+ *
+ * @method void registerActions()
+ * @method array getActions()
+ * @method bool isActionAllowed(string $name, Page $page)
+ * @method bool isPageSupported(Page $page)
+ * @method Actions findActions(array $options = [])
+ * @method bool executeAction(Action $action)
+ * @method int run()
+ * @method mixed actionDone(Action $action, $result)
+ * @method void actionFailed(Action $action, string $message)
+ * @method int cleanup()
+ * @method bool scheduledPageActionPublish(Action $action)
+ * @method bool scheduledPageActionUnpublish(Action $action)
+ * @method bool scheduledPageActionHide(Action $action)
+ * @method bool scheduledPageActionUnhide(Action $action)
+ * @method bool scheduledPageActionLock(Action $action)
+ * @method bool scheduledPageActionUnlock(Action $action)
+ * @method bool scheduledPageActionTrash(Action $action)
+ */
+class ScheduledPageActions extends WireData implements Module, ConfigurableModule {
+
+	const tableName = 'scheduled_page_actions';
+	const permissionName = 'scheduled-page-actions';
+	const errorLog = 'scheduled-page-actions-errors';
+	const successLog = 'scheduled-page-actions-success';
+	const tabId = 'ProcessPageEditScheduledPageActions';
+	const cronJobName = 'ScheduledPageActions';
+
+	const triggerLazyCron = 'lazyCron';
+	const triggerProcessCronJobs = 'processCronJobs';
+	const triggerExternal = 'external';
+
+	/**
+	 * Intervals (same names as LazyCron and ProcessCronJobs use)
+	 */
+	const intervals = [
+		30 => 'every30Seconds',
+		60 => 'everyMinute',
+		120 => 'every2Minutes',
+		300 => 'every5Minutes',
+		600 => 'every10Minutes',
+		900 => 'every15Minutes',
+		1800 => 'every30Minutes',
+		3600 => 'everyHour',
+		7200 => 'every2Hours',
+		21600 => 'every6Hours',
+		43200 => 'every12Hours',
+		86400 => 'everyDay',
+	];
+
+	/**
+	 * Registered actions (see registerAction())
+	 *
+	 * @var array|null
+	 */
+	protected $actionRegistry = null;
+
+	public static function getModuleInfo() {
+		return [
+			'title' => __('Scheduled Page Actions'),
+			'summary' => __('Schedule actions like publish, unpublish or hide for pages.'),
+			'author' => 'Neue Rituale',
+			'href' => 'https://github.com/neuerituale/ScheduledPageActions',
+			'icon' => 'clock-o',
+			'version' => 103,
+			'requires' => ['ProcessWire>=3.0.179', 'PHP>=7.4.0'],
+			'installs' => ['ProcessScheduledPageActions'],
+			'permissions' => [
+				self::permissionName => 'Create and manage scheduled page actions',
+			],
+			'autoload' => true,
+			'singular' => true,
+		];
+	}
+
+	/**
+	 * Default module configuration
+	 *
+	 * @return array
+	 *
+	 */
+	public static function getDefaultConfig(): array {
+		return [
+			'trigger' => self::triggerLazyCron,
+			'interval' => 'everyMinute',
+			'ttl' => 30,
+			'templates' => [],
+			'actions' => ['publish', 'unpublish', 'hide', 'unhide'],
+			'knownActions' => '',
+		];
+	}
+
+	public function __construct() {
+		require_once(__DIR__ . '/Action.php');
+		require_once(__DIR__ . '/Actions.php');
+		parent::__construct();
+		$this->setArray(self::getDefaultConfig());
+
+		// ProcessCronJobs: jobs should be registered as early as possible
+		wire()->addHookBefore('ProcessCronJobs::register', $this, 'hookProcessCronJobsRegister');
+	}
+
+	public function init() {
+
+		// LazyCron
+		if($this->trigger === self::triggerLazyCron && in_array($this->interval, self::intervals, true)) {
+			$this->addHookAfter('LazyCron::' . $this->interval, $this, 'hookLazyCron');
+		}
+
+		// Page edit
+		$this->addHookAfter('ProcessPageEdit::buildForm', $this, 'hookBuildForm');
+		$this->addHookAfter('ProcessPageEdit::processInput', $this, 'hookProcessInput');
+		$this->addHookAfter('ProcessPageEdit::getTabs', $this, 'hookGetTabs');
+
+		// Remove actions of deleted pages
+		$this->addHookAfter('Pages::deleted', $this, 'hookPageDeleted');
+	}
+
+	/* ****************************** Actions ******************************************* */
+
+	/**
+	 * Register an action
+	 *
+	 * Call it in a hook after `ScheduledPageActions::registerActions`:
+	 * ~~~~~
+	 * $wire->addHookAfter('ScheduledPageActions::registerActions', function(HookEvent $event) {
+	 *   $event->object->registerAction('archive', [
+	 *     'label' => 'Archive',
+	 *     'description' => 'Moves the page below /archive/.',
+	 *     'execute' => function(Action $action) { … return true; },
+	 *   ]);
+	 * });
+	 * ~~~~~
+	 *
+	 * @param string $name Action name (letters, digits, underscore, dash)
+	 * @param array $definition
+	 *  - `label` (string): Label shown to editors
+	 *  - `description` (string): What the action does
+	 *  - `execute` (callable): function(Action $action) – return false or throw an exception on failure (required)
+	 *  - `allowed` (callable|null): function(Page $page, User $user): bool – can the user schedule this action? Default: $page->editable()
+	 *  - `enabled` (bool): Enabled by default, until changed in the module config (default=true)
+	 * @return $this
+	 * @throws WireException
+	 *
+	 */
+	public function registerAction(string $name, array $definition): self {
+
+		if($this->actionRegistry === null) $this->getActionDefinitions();
+
+		$name = Action::sanitizeName($name);
+		if($name === '') throw new WireException('Invalid action name');
+		if(empty($definition['execute']) || !is_callable($definition['execute'])) {
+			throw new WireException("Action \"$name\" needs an “execute” callable");
+		}
+		if(isset($definition['allowed']) && !is_callable($definition['allowed'])) {
+			throw new WireException("“allowed” of action \"$name\" must be callable");
+		}
+
+		$this->actionRegistry[$name] = array_merge([
+			'label' => $name,
+			'description' => '',
+			'allowed' => null,
+			'enabled' => true,
+			'builtIn' => false,
+		], $definition, ['name' => $name]);
+
+		return $this;
+	}
+
+	/**
+	 * Registers the built-in actions – hook after it to register custom actions
+	 *
+	 */
+	public function ___registerActions() {
+
+		$statusAction = function(string $method) {
+			return function(Action $action) use($method) { return $this->$method($action); };
+		};
+
+		$this->registerAction('publish', [
+			'label' => $this->_('Publish'),
+			'description' => $this->_('Publishes the page (removes the “unpublished” status).'),
+			'execute' => $statusAction('scheduledPageActionPublish'),
+			'allowed' => function(Page $page) { return $page->publishable(); },
+			'builtIn' => true,
+		]);
+
+		$this->registerAction('unpublish', [
+			'label' => $this->_('Unpublish'),
+			'description' => $this->_('Unpublishes the page, it is no longer visible on the website.'),
+			'execute' => $statusAction('scheduledPageActionUnpublish'),
+			'allowed' => function(Page $page) {
+				return $page->publishable() && !$page->template->noUnpublish && $page->id !== 1;
+			},
+			'builtIn' => true,
+		]);
+
+		$this->registerAction('hide', [
+			'label' => $this->_('Hide'),
+			'description' => $this->_('Hides the page in navigations and lists (adds the “hidden” status), it can still be accessed by its URL.'),
+			'execute' => $statusAction('scheduledPageActionHide'),
+			'builtIn' => true,
+		]);
+
+		$this->registerAction('unhide', [
+			'label' => $this->_('Unhide'),
+			'description' => $this->_('Shows the page in navigations and lists again (removes the “hidden” status).'),
+			'execute' => $statusAction('scheduledPageActionUnhide'),
+			'builtIn' => true,
+		]);
+
+		$lockAllowed = function(Page $page, User $user) {
+			return $user->hasPermission('page-edit', $page) && $user->hasPermission('page-lock', $page);
+		};
+
+		$this->registerAction('lock', [
+			'label' => $this->_('Lock'),
+			'description' => $this->_('Locks the page, it can no longer be edited or deleted.'),
+			'execute' => $statusAction('scheduledPageActionLock'),
+			'allowed' => $lockAllowed,
+			'enabled' => false,
+			'builtIn' => true,
+		]);
+
+		$this->registerAction('unlock', [
+			'label' => $this->_('Unlock'),
+			'description' => $this->_('Unlocks the page, it can be edited again.'),
+			'execute' => $statusAction('scheduledPageActionUnlock'),
+			'allowed' => $lockAllowed,
+			'enabled' => false,
+			'builtIn' => true,
+		]);
+
+		$this->registerAction('trash', [
+			'label' => $this->_('Move to trash'),
+			'description' => $this->_('Moves the page and its children to the trash.'),
+			'execute' => $statusAction('scheduledPageActionTrash'),
+			'allowed' => function(Page $page) { return $page->trashable(); },
+			'enabled' => false,
+			'builtIn' => true,
+		]);
+	}
+
+	/**
+	 * All registered actions (enabled and disabled)
+	 *
+	 * @return array name => definition
+	 *
+	 */
+	public function getActionDefinitions(): array {
+		if($this->actionRegistry === null) {
+			$this->actionRegistry = [];
+			$this->registerActions();
+		}
+		return $this->actionRegistry;
+	}
+
+	/**
+	 * @param string $name
+	 * @return array|null
+	 *
+	 */
+	public function getActionDefinition(string $name) {
+		$definitions = $this->getActionDefinitions();
+		return $definitions[$name] ?? null;
+	}
+
+	/**
+	 * Is the action registered and enabled?
+	 *
+	 * Actions which were not registered yet when the module config was saved
+	 * use their default (`enabled` of the definition).
+	 *
+	 * @param string $name
+	 * @return bool
+	 *
+	 */
+	public function isActionEnabled(string $name): bool {
+		$definition = $this->getActionDefinition($name);
+		if(!$definition) return false;
+		$known = array_filter(explode(',', (string) $this->knownActions));
+		if(!count($known)) $known = ['publish', 'unpublish', 'hide', 'unhide', 'lock', 'unlock', 'trash'];
+		if(in_array($name, $known, true)) return in_array($name, (array) $this->get('actions'), true);
+		return (bool) $definition['enabled'];
+	}
+
+	/**
+	 * Enabled actions (name => label)
+	 *
+	 * @return array
+	 *
+	 */
+	public function ___getActions(): array {
+		$actions = [];
+		foreach($this->getActionDefinitions() as $name => $definition) {
+			if($this->isActionEnabled($name)) $actions[$name] = $definition['label'];
+		}
+		return $actions;
+	}
+
+	/**
+	 * Label of an action (also for disabled actions)
+	 *
+	 * @param string $name
+	 * @return string
+	 *
+	 */
+	public function getActionLabel(string $name): string {
+		$definition = $this->getActionDefinition($name);
+		return $definition ? $definition['label'] : sprintf($this->_('Unknown action (%s)'), $name);
+	}
+
+	/**
+	 * Description of an action
+	 *
+	 * @param string $name
+	 * @return string
+	 *
+	 */
+	public function getActionDescription(string $name): string {
+		$definition = $this->getActionDefinition($name);
+		return $definition ? (string) $definition['description'] : '';
+	}
+
+	/**
+	 * Can the current user create/execute this action for the given page?
+	 *
+	 * Checked when an action is created (page edit) or executed manually.
+	 * Actions executed by the cron run without permission check.
+	 *
+	 * @param string $name
+	 * @param Page $page
+	 * @return bool
+	 *
+	 */
+	public function ___isActionAllowed(string $name, Page $page): bool {
+
+		$user = $this->wire()->user;
+
+		if(!$page->id || !$this->isPageSupported($page)) return false;
+		if(!$this->isActionEnabled($name)) return false;
+		if(!$user->hasPermission(self::permissionName)) return false;
+
+		$definition = $this->getActionDefinition($name);
+		if(is_callable($definition['allowed'])) return (bool) call_user_func($definition['allowed'], $page, $user);
+		return $page->editable();
+	}
+
+	/**
+	 * Get allowed actions for page and current user (name => label)
+	 *
+	 * @param Page $page
+	 * @return array
+	 *
+	 */
+	public function getAllowedActions(Page $page): array {
+		$allowed = [];
+		foreach($this->getActions() as $name => $label) {
+			if($this->isActionAllowed($name, $page)) $allowed[$name] = $label;
+		}
+		return $allowed;
+	}
+
+	/**
+	 * Can this page have scheduled actions? (configured templates)
+	 *
+	 * @param Page $page
+	 * @return bool
+	 *
+	 */
+	public function ___isPageSupported(Page $page): bool {
+		if(!$page->id || $page->template->flags & Template::flagSystem) return false;
+		return in_array($page->template->id, array_map('intval', (array) $this->templates), true);
+	}
+
+	/* ****************************** Database ****************************************** */
+
+	/**
+	 * Find actions
+	 *
+	 * @param array $options
+	 *  - `due` (bool): Only actions which are not done and due (default=false)
+	 *  - `page` (Page|int|null): Only actions of this page
+	 *  - `done` (bool|null): true = only done, false = only not done, null = all (default)
+	 *  - `limit` (int): default=0 (no limit)
+	 * @return Actions
+	 *
+	 */
+	public function ___findActions(array $options = []): Actions {
+
+		$options = array_merge(['due' => false, 'page' => null, 'done' => null, 'limit' => 0], $options);
+
+		$query = $this->wire(new DatabaseQuerySelect());
+		$query->select('*');
+		$query->from(self::tableName);
+
+		// open actions first (next one on top), then executed actions (latest on top)
+		$query->orderby('`done` IS NOT NULL');
+		$query->orderby('CASE WHEN `done` IS NULL THEN `date` END ASC');
+		$query->orderby('`done` DESC, `date` DESC, `id` DESC');
+
+		if($options['due']) {
+			$query->where('done IS NULL');
+			$query->where('date<=:now', ['now' => date(Action::dbDateFormat)]);
+		} elseif($options['done'] === true) {
+			$query->where('done IS NOT NULL');
+		} elseif($options['done'] === false) {
+			$query->where('done IS NULL');
+		}
+
+		if($options['page'] !== null) {
+			$pageId = $options['page'] instanceof Page ? $options['page']->id : (int) $options['page'];
+			$query->where('pages_id=:pageId', ['pageId' => $pageId]);
+		}
+
+		if($options['limit'] > 0) $query->limit((int) $options['limit']);
+
+		$actions = $this->wire(new Actions());
+		foreach($query->execute()->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+			$actions->add($this->wire(new Action($row)));
+		}
+
+		return $actions;
+	}
+
+	/**
+	 * Find action by id
+	 *
+	 * @param int $id
+	 * @return Action|null
+	 *
+	 */
+	public function findAction(int $id) {
+		$statement = $this->wire()->database->prepare('SELECT * FROM ' . self::tableName . ' WHERE id=:id LIMIT 1');
+		$statement->execute(['id' => $id]);
+		$row = $statement->fetch(\PDO::FETCH_ASSOC);
+		return $row ? $this->wire(new Action($row)) : null;
+	}
+
+	/**
+	 * Add (insert) an action
+	 *
+	 * @param Action $action
+	 * @return Action
+	 *
+	 */
+	public function addAction(Action $action): Action {
+
+		if(!$action->created) $action->created = new \DateTime();
+		if(!$action->created_users_id) $action->created_users_id = $this->wire()->user->id;
+
+		$statement = $this->wire()->database->prepare('
+			INSERT INTO ' . self::tableName . '
+			(`date`, `name`, `pages_id`, `done`, `error`, `created`, `created_users_id`)
+			VALUES (:date, :name, :pages_id, :done, :error, :created, :created_users_id)
+		');
+
+		$statement->execute([
+			'date' => $action->dateStr,
+			'name' => $action->name,
+			'pages_id' => $action->pages_id,
+			'done' => $action->doneStr,
+			'error' => $action->error !== '' ? $action->error : null,
+			'created' => $action->createdStr,
+			'created_users_id' => $action->created_users_id,
+		]);
+
+		$action->id = (int) $this->wire()->database->lastInsertId();
+		return $action;
+	}
+
+	/**
+	 * Delete actions by id
+	 *
+	 * @param int[] $ids
+	 * @param int|null $pageId Only delete actions which belong to this page
+	 * @return int Number of deleted actions
+	 *
+	 */
+	public function deleteActions(array $ids, ?int $pageId = null): int {
+
+		$ids = array_filter(array_map('intval', $ids));
+		if(!count($ids)) return 0;
+
+		$sql = 'DELETE FROM ' . self::tableName . ' WHERE id IN(' . implode(',', $ids) . ')';
+		if($pageId !== null) $sql .= ' AND pages_id=' . (int) $pageId;
+
+		$statement = $this->wire()->database->prepare($sql);
+		$statement->execute();
+		return $statement->rowCount();
+	}
+
+	/**
+	 * Mark action as done – only if it is not done already (prevents double execution)
+	 *
+	 * @param Action $action
+	 * @return bool True if this process claimed the action
+	 *
+	 */
+	protected function claimAction(Action $action): bool {
+		$done = new \DateTime();
+		$statement = $this->wire()->database->prepare('
+			UPDATE ' . self::tableName . ' SET `done`=:done, `error`=NULL WHERE id=:id AND `done` IS NULL
+		');
+		$statement->execute(['done' => $done->format(Action::dbDateFormat), 'id' => $action->id]);
+		if($statement->rowCount() !== 1) return false;
+		$action->done = $done;
+		$action->error = '';
+		return true;
+	}
+
+	/**
+	 * Delete old executed actions (according to the ttl setting)
+	 *
+	 * @return int Number of deleted actions
+	 *
+	 */
+	public function ___cleanup(): int {
+		$ttl = (int) $this->ttl;
+		if($ttl < 0) return 0;
+		$statement = $this->wire()->database->prepare('
+			DELETE FROM ' . self::tableName . ' WHERE `done` IS NOT NULL AND `done`<=:limit
+		');
+		$statement->execute(['limit' => date(Action::dbDateFormat, time() - $ttl * 86400)]);
+		return $statement->rowCount();
+	}
+
+	/* ****************************** Execution ***************************************** */
+
+	/**
+	 * Execute all due actions
+	 *
+	 * Called by LazyCron, ProcessCronJobs or cron.php
+	 *
+	 * @return int Number of successfully executed actions
+	 *
+	 */
+	public function ___run(): int {
+		$executed = 0;
+		foreach($this->findActions(['due' => true]) as $action) {
+			if($this->executeAction($action)) $executed++;
+		}
+		$this->cleanup();
+		$this->wire()->cache->saveFor($this, 'lastRun', time(), WireCache::expireNever);
+		return $executed;
+	}
+
+	/**
+	 * Timestamp of the last run (0 = never)
+	 *
+	 * @return int
+	 *
+	 */
+	public function getLastRun(): int {
+		return (int) $this->wire()->cache->getFor($this, 'lastRun');
+	}
+
+	/**
+	 * Execute an action
+	 *
+	 * Calls the `execute` callable of the registered action (see registerAction()).
+	 *
+	 * @param Action $action
+	 * @return bool
+	 *
+	 */
+	public function ___executeAction(Action $action): bool {
+
+		if(!$this->claimAction($action)) return false;
+
+		try {
+			$page = $action->page;
+			if(!$page->id) throw new WireException(sprintf('Page %d not found', $action->pages_id));
+			if(!$this->isPageSupported($page)) {
+				throw new WireException(sprintf('Template "%s" is not enabled for scheduled actions', $page->template->name));
+			}
+			$definition = $this->getActionDefinition($action->name);
+			if(!$definition) throw new WireException(sprintf('Action "%s" is not registered', $action->name));
+			if(!$this->isActionEnabled($action->name)) throw new WireException(sprintf('Action "%s" is disabled', $action->name));
+
+			$page->of(false);
+			$result = call_user_func($definition['execute'], $action);
+			if($result === false) throw new WireException(sprintf('Action "%s" returned false', $action->name));
+
+			$this->actionDone($action, $result);
+			return true;
+
+		} catch(\Throwable $e) {
+			$this->actionFailed($action, $e->getMessage());
+			return false;
+		}
+	}
+
+	/**
+	 * Called after an action was executed successfully – hook it for post-processing
+	 *
+	 * @param Action $action
+	 * @param mixed $result Result of the action method
+	 * @return mixed
+	 *
+	 */
+	public function ___actionDone(Action $action, $result) {
+		$this->log(
+			sprintf('Action "%s" (#%d) done for page %s', $action->name, $action->id, $action->page->get('{title|name} ({id})')),
+			['name' => self::successLog]
+		);
+		return $result;
+	}
+
+	/**
+	 * Called when an action failed
+	 *
+	 * @param Action $action
+	 * @param string $message
+	 *
+	 */
+	public function ___actionFailed(Action $action, string $message) {
+		$action->error = $message !== '' ? $message : 'Unknown error';
+		$statement = $this->wire()->database->prepare('UPDATE ' . self::tableName . ' SET `error`=:error WHERE id=:id');
+		$statement->execute(['error' => $action->error, 'id' => $action->id]);
+		$this->log(
+			sprintf('Action "%s" (#%d) for page %d failed: %s', $action->name, $action->id, $action->pages_id, $action->error),
+			['name' => self::errorLog]
+		);
+	}
+
+	/* ****************************** Built-in actions ********************************** */
+
+	public function ___scheduledPageActionPublish(Action $action) {
+		$action->page->removeStatus(Page::statusUnpublished);
+		return $this->wire()->pages->save($action->page);
+	}
+
+	public function ___scheduledPageActionUnpublish(Action $action) {
+		$action->page->addStatus(Page::statusUnpublished);
+		return $this->wire()->pages->save($action->page);
+	}
+
+	public function ___scheduledPageActionHide(Action $action) {
+		$action->page->addStatus(Page::statusHidden);
+		return $this->wire()->pages->save($action->page);
+	}
+
+	public function ___scheduledPageActionUnhide(Action $action) {
+		$action->page->removeStatus(Page::statusHidden);
+		return $this->wire()->pages->save($action->page);
+	}
+
+	public function ___scheduledPageActionLock(Action $action) {
+		$action->page->addStatus(Page::statusLocked);
+		return $this->wire()->pages->save($action->page);
+	}
+
+	public function ___scheduledPageActionUnlock(Action $action) {
+		$action->page->removeStatus(Page::statusLocked);
+		return $this->wire()->pages->save($action->page);
+	}
+
+	public function ___scheduledPageActionTrash(Action $action) {
+		return $this->wire()->pages->trash($action->page);
+	}
+
+	/* ****************************** Cron hooks **************************************** */
+
+	public function hookLazyCron(HookEvent $event) {
+		$this->run();
+	}
+
+	public function hookProcessCronJobsRegister(HookEvent $event) {
+		if($this->trigger !== self::triggerProcessCronJobs) return;
+		$event->object->add(
+			self::cronJobName,
+			function() { $this->run(); },
+			['lazyCron' => 'LazyCron::' . $this->interval]
+		);
+	}
+
+	/* ****************************** Page edit ***************************************** */
+
+	/**
+	 * Can the current user see the scheduled actions tab of this page?
+	 *
+	 * @param Page $page
+	 * @return bool
+	 *
+	 */
+	public function isTabVisible(Page $page): bool {
+		return $this->isPageSupported($page)
+			&& $page->editable()
+			&& $this->wire()->user->hasPermission(self::permissionName);
+	}
+
+	/**
+	 * Add tab to the page edit form
+	 *
+	 * @param HookEvent $event
+	 *
+	 */
+	public function hookBuildForm(HookEvent $event) {
+
+		/** @var ProcessPageEdit $processPageEdit */
+		$processPageEdit = $event->object;
+		$page = $processPageEdit->getPage();
+		if(!$page || !$this->isTabVisible($page)) return;
+
+		$modules = $this->wire()->modules;
+		$config = $this->wire()->config;
+		$config->styles->add($config->urls($this) . 'ScheduledPageActions.css');
+		$config->scripts->add($config->urls($this) . 'ScheduledPageActions.js');
+
+		/** @var InputfieldForm $form */
+		$form = $event->return;
+		$label = $this->_('Schedule');
+
+		/** @var InputfieldWrapper $tab */
+		$tab = $this->wire(new InputfieldWrapper());
+		$tab->attr('id', self::tabId);
+		$tab->attr('title', $label);
+		$tab->addClass('ScheduledPageActionsTab');
+
+		// actions of this page, new actions are entered in the last row of the table
+		$actions = $this->findActions(['page' => $page]);
+		$allowedActions = $this->getAllowedActions($page);
+
+		/** @var InputfieldMarkup $list */
+		$list = $modules->get('InputfieldMarkup');
+		$list->attr('name', 'ScheduledPageActionsList');
+		$list->label = $this->_('Scheduled actions');
+		$list->icon = 'clock-o';
+		$list->value =
+			"<input type='hidden' name='ScheduledPageActions_form' value='1'>" .
+			$this->renderTable($actions, ['context' => 'page', 'addActions' => $allowedActions]) .
+			$this->renderNewRowTemplate();
+		$list->notes =
+			$this->_('New actions and deletions are saved together with the page.') . ' ' .
+			sprintf($this->_('Times are in the server time zone (%s).'), date_default_timezone_get());
+		$tab->add($list);
+
+		$processPageEdit->addTab(self::tabId, $label, $tab);
+
+		// insert before the settings tab (or after the content tab)
+		$settings = null;
+		$content = null;
+		foreach($form->children() as $child) {
+			$id = $child->attr('id');
+			if($id === 'ProcessPageEditSettings') $settings = $child;
+			if($id === 'ProcessPageEditContent') $content = $child;
+		}
+		if($settings) {
+			$form->insertBefore($tab, $settings);
+		} elseif($content) {
+			$form->insertAfter($tab, $content);
+		} else {
+			$form->prepend($tab);
+		}
+	}
+
+	/**
+	 * Move the schedule tab before the settings tab
+	 *
+	 * @param HookEvent $event
+	 *
+	 */
+	public function hookGetTabs(HookEvent $event) {
+		$tabs = $event->return;
+		if(!isset($tabs[self::tabId]) || !isset($tabs['ProcessPageEditSettings'])) return;
+		$label = $tabs[self::tabId];
+		unset($tabs[self::tabId]);
+		$sorted = [];
+		foreach($tabs as $id => $tabLabel) {
+			if($id === 'ProcessPageEditSettings') $sorted[self::tabId] = $label;
+			$sorted[$id] = $tabLabel;
+		}
+		$event->return = $sorted;
+	}
+
+	/**
+	 * Input row (table footer) for adding new actions
+	 *
+	 * @param array $allowedActions name => label
+	 * @param array $columns
+	 * @return string <tfoot> markup
+	 *
+	 */
+	protected function renderAddRow(array $allowedActions, array $columns): string {
+
+		$sanitizer = $this->wire()->sanitizer;
+
+		// select and help overlay with all actions and descriptions
+		$options = '<option value="">' . $sanitizer->entities($this->_('Choose action …')) . '</option>';
+		$helpItems = '';
+		foreach($allowedActions as $name => $label) {
+			$name = $sanitizer->entities($name);
+			$label = $sanitizer->entities($label);
+			$description = $sanitizer->entities($this->getActionDescription($name));
+			$options .= "<option value='$name'>$label</option>";
+			$helpItems .=
+				"<li><button type='button' class='ScheduledPageActionsHelpItem' data-action='$name'>" .
+				"<strong>$label</strong>" . ($description ? "<span>$description</span>" : '') .
+				'</button></li>';
+		}
+
+		$helpLabel = $sanitizer->entities($this->_('Show all actions'));
+		$closeLabel = $sanitizer->entities($this->_('Close'));
+		$helpButton = "<button type='button' class='ScheduledPageActionsHelp' title='$helpLabel' aria-label='$helpLabel' aria-haspopup='dialog'><i class='fa fa-question-circle'></i></button>";
+		$helpDialog =
+			"<dialog class='ScheduledPageActionsDialog' aria-labelledby='ScheduledPageActionsDialogTitle'>" .
+				"<div class='ScheduledPageActionsDialogHeader'>" .
+					"<h3 id='ScheduledPageActionsDialogTitle'>" . $this->_('Available actions') . '</h3>' .
+					"<button type='button' class='ScheduledPageActionsDialogClose' aria-label='$closeLabel' title='$closeLabel'><i class='fa fa-times'></i></button>" .
+				'</div>' .
+				"<p class='detail'>" . $this->_('Click an action to choose it.') . '</p>' .
+				"<ul class='ScheduledPageActionsHelpList'>$helpItems</ul>" .
+			'</dialog>';
+
+		$now = date('Y-m-d\\TH:i');
+
+		/** @var InputfieldButton $button */
+		$button = $this->wire()->modules->get('InputfieldButton');
+		$button->attr('name', 'ScheduledPageActionsAddButton');
+		$button->attr('value', $this->_('Add action'));
+		$button->attr('type', 'button');
+		$button->attr('disabled', 'disabled');
+		$button->addClass('ScheduledPageActionsAddButton');
+		$button->icon = 'plus';
+		$button->setSecondary();
+
+		$dateInput = "<input type='datetime-local' class='uk-input' name='ScheduledPageActions_new_date' min='$now' step='60' aria-label='" . $sanitizer->entities($this->_('Date')) . "'>";
+		$actionSelect =
+			"<select class='uk-select' name='ScheduledPageActions_new_name' aria-label='" . $sanitizer->entities($this->_('Action')) . "'>$options</select>" .
+			$helpButton . $helpDialog;
+
+		// own <tfoot>, because MarkupAdminDataTable doesn't support colspan in the footer row:
+		// status | inputs (spanning all columns up to the buttons) | button
+		$hasStatus = in_array('status', $columns, true);
+		$hasButtons = in_array('buttons', $columns, true);
+		$span = count($columns) - ($hasStatus ? 1 : 0) - ($hasButtons ? 1 : 0);
+
+		$cells = '';
+		if($hasStatus) $cells .= "<td class='col-status'><span class='ScheduledPageActionsStatus is-add'>" . $this->_('New') . '</span></td>';
+		$cells .= "<td colspan='$span'><span class='ScheduledPageActionsInputs'>$dateInput$actionSelect</span></td>";
+		if($hasButtons) $cells .= "<td class='col-buttons'>" . $button->render() . '</td>';
+
+		return "<tfoot><tr class='ScheduledPageActionsAddRow'>$cells</tr></tfoot>";
+	}
+
+	/**
+	 * Template for a new (unsaved) row in the page table, used by ScheduledPageActions.js
+	 *
+	 * @return string
+	 *
+	 */
+	protected function renderNewRowTemplate(): string {
+		$removeLabel = $this->wire()->sanitizer->entities($this->_('Remove'));
+		return "
+			<template class='ScheduledPageActionsNewRowTemplate'>
+				<tr class='ScheduledPageActionsTableRow is-new' data-open='1'>
+					<td class='col-status'><span class='ScheduledPageActionsStatus is-new'>" . $this->_('New') . "</span></td>
+					<td class='col-date' data-field='date'></td>
+					<td class='col-name' data-field='name'></td>
+					<td class='col-created'><span class='detail'>" . $this->_('when the page is saved') . "</span></td>
+					<td class='col-buttons'>
+						<span class='ScheduledPageActionsButtons'>
+							<input type='hidden' name='ScheduledPageActions_name[]' value=''>
+							<input type='hidden' name='ScheduledPageActions_date[]' value=''>
+							<a class='ScheduledPageActionsButton ScheduledPageActionsRemoveNew' href='#' title='$removeLabel' aria-label='$removeLabel' uk-tooltip><i class='fa fa-fw fa-times'></i></a>
+						</span>
+					</td>
+				</tr>
+			</template>";
+	}
+
+	/**
+	 * Save new actions and delete marked actions on page save
+	 *
+	 * @param HookEvent $event
+	 *
+	 */
+	public function hookProcessInput(HookEvent $event) {
+
+		// processInput is called recursively, only handle the root call
+		if($event->arguments(1) > 0) return;
+
+		$input = $this->wire()->input;
+		if(!$input->post('ScheduledPageActions_form')) return;
+
+		/** @var ProcessPageEdit $processPageEdit */
+		$processPageEdit = $event->object;
+		$page = $processPageEdit->getPage();
+		if(!$page || !$this->isTabVisible($page)) return;
+
+		// delete
+		$deleteIds = $this->wire()->sanitizer->intArray((array) $input->post('ScheduledPageActions_delete'));
+		if(count($deleteIds)) {
+			$deleted = $this->deleteActions($deleteIds, $page->id);
+			if($deleted) $this->message(sprintf($this->_n('%d scheduled action deleted', '%d scheduled actions deleted', $deleted), $deleted));
+		}
+
+		// add
+		$dates = array_values((array) $input->post('ScheduledPageActions_date'));
+		$names = array_values((array) $input->post('ScheduledPageActions_name'));
+		$added = 0;
+
+		// action and date chosen, but "Add to schedule" not clicked
+		$newName = (string) $input->post('ScheduledPageActions_new_name');
+		$newDate = (string) $input->post('ScheduledPageActions_new_date');
+		if($newName !== '' || $newDate !== '') {
+			$names[] = $newName;
+			$dates[] = $newDate;
+		}
+
+		foreach($names as $index => $name) {
+
+			$name = Action::sanitizeName((string) $name);
+			$dateStr = isset($dates[$index]) ? trim((string) $dates[$index]) : '';
+			if($name === '' && $dateStr === '') continue;
+
+			if($name === '' || $dateStr === '') {
+				$this->error($this->_('Scheduled action not saved: please choose an action and a date.'));
+				continue;
+			}
+
+			$date = \DateTime::createFromFormat('Y-m-d\TH:i', $dateStr) ?: \DateTime::createFromFormat('Y-m-d\TH:i:s', $dateStr);
+			if(!$date) {
+				$this->error(sprintf($this->_('Scheduled action not saved: invalid date "%s".'), $dateStr));
+				continue;
+			}
+
+			if(!$this->isActionAllowed($name, $page)) {
+				$this->error(sprintf($this->_('You are not allowed to schedule the action "%s" for this page.'), $this->getActionLabel($name)));
+				continue;
+			}
+
+			$action = $this->wire(new Action());
+			$action->setArray(['date' => $date, 'name' => $name, 'page' => $page]);
+			$this->addAction($action);
+			$added++;
+
+			if($action->isDue()) {
+				$this->warning(sprintf(
+					$this->_('The date of the action "%s" is in the past, it will be executed with the next run.'),
+					$this->getActionLabel($name)
+				));
+			}
+		}
+
+		if($added) $this->message(sprintf($this->_n('%d action scheduled', '%d actions scheduled', $added), $added));
+	}
+
+	public function hookPageDeleted(HookEvent $event) {
+		/** @var Page $page */
+		$page = $event->arguments(0);
+		$statement = $this->wire()->database->prepare('DELETE FROM ' . self::tableName . ' WHERE pages_id=:id');
+		$statement->execute(['id' => $page->id]);
+	}
+
+	/* ****************************** Table ********************************************* */
+
+	/**
+	 * URL of the process page
+	 *
+	 * @param string $segment e.g. "execute/12"
+	 * @param array $params Additional GET params
+	 * @param bool $token Add CSRF token
+	 * @return string
+	 *
+	 */
+	public function getProcessUrl(string $segment = '', array $params = [], bool $token = false): string {
+		$processPage = $this->wire()->pages->get('template=admin, process=ProcessScheduledPageActions, include=all');
+		if(!$processPage->id) return '';
+		if($token) {
+			$csrf = $this->wire()->session->CSRF;
+			$params[$csrf->getTokenName()] = $csrf->getTokenValue();
+		}
+		$url = $processPage->url . ($segment !== '' ? trim($segment, '/') . '/' : '');
+		return count($params) ? $url . '?' . http_build_query($params) : $url;
+	}
+
+	/**
+	 * Render a table of actions
+	 *
+	 * @param Actions $actions
+	 * @param array $options
+	 *  - `context` (string): "page" (inside page edit) or "process" (overview)
+	 *  - `columns` (array): Columns to show
+	 * @return string
+	 *
+	 */
+	public function renderTable(Actions $actions, array $options = []): string {
+
+		$options = array_merge([
+			'context' => 'process',
+			'columns' => null,
+			'addActions' => [],
+		], $options);
+
+		$inPage = $options['context'] === 'page';
+		$columns = $options['columns'] ?: ($inPage
+			? ['status', 'date', 'name', 'created', 'buttons']
+			: ['status', 'date', 'name', 'page', 'template', 'created', 'buttons']);
+
+		$sanitizer = $this->wire()->sanitizer;
+		$datetime = $this->wire()->datetime;
+		$canManage = $this->wire()->user->hasPermission(self::permissionName);
+
+		$statusLabels = [
+			Action::statusPending => $this->_('Pending'),
+			Action::statusDue => $this->_('Due'),
+			Action::statusDone => $this->_('Done'),
+			Action::statusFailed => $this->_('Failed'),
+		];
+
+		$headers = [
+			'status' => $this->_('Status'),
+			'date' => $this->_('Date'),
+			'name' => $this->_('Action'),
+			'page' => $this->_('Page'),
+			'template' => $this->_('Template'),
+			'created' => $this->_('Created'),
+			'buttons' => '',
+		];
+
+		/** @var MarkupAdminDataTable $table */
+		$table = $this->wire()->modules->get('MarkupAdminDataTable');
+		$table->setSortable(false);
+		$table->setEncodeEntities(false);
+		$table->class = 'ScheduledPageActionsTable';
+		$table->headerRow(array_map(function($c) use($headers) { return [$headers[$c] ?? '', "col-$c"]; }, $columns));
+
+		// adds the column class to each cell: [content, class]
+		$withClasses = function(array $cells) use($columns) {
+			$out = [];
+			foreach(array_values($cells) as $i => $cell) $out[] = [$cell, 'col-' . ($columns[$i] ?? '')];
+			return $out;
+		};
+
+		foreach($actions as $action) {
+
+			/** @var Action $action */
+			$page = $action->page;
+			$status = $action->getStatus();
+			$row = [];
+
+			foreach($columns as $column) {
+				switch($column) {
+
+					case 'status':
+						if($action->isFailed()) {
+							$error = $sanitizer->entities($action->error);
+							$row[] = "<span class='ScheduledPageActionsStatus is-$status has-tooltip' title='$error' uk-tooltip='pos: top-left'>"
+								. $statusLabels[$status] . " <i class='fa fa-info-circle'></i></span>";
+						} else {
+							$row[] = "<span class='ScheduledPageActionsStatus is-$status'>" . $statusLabels[$status] . '</span>';
+						}
+						break;
+
+					case 'date':
+						$ts = $action->date ? $action->date->getTimestamp() : 0;
+						$cell = $ts ? $datetime->date($this->_('Y-m-d H:i'), $ts) : '–';
+						// second line: relative time or execution date
+						if($action->isDone()) {
+							$cell .= '<br><span class="detail">' . sprintf($this->_('executed %s'), $datetime->date($this->_('Y-m-d H:i'), $action->done->getTimestamp())) . '</span>';
+						} elseif($ts) {
+							$cell .= '<br><span class="detail">' . wireRelativeTimeStr($ts) . '</span>';
+						}
+						$row[] = $cell;
+						break;
+
+					case 'name':
+						$label = $sanitizer->entities($this->getActionLabel($action->name));
+						$description = $sanitizer->entities($this->getActionDescription($action->name));
+						$row[] = $description
+							? "<span class='has-tooltip' title='$description' uk-tooltip>$label <i class='fa fa-info-circle ScheduledPageActionsInfo'></i></span>"
+							: $label;
+						break;
+
+					case 'page':
+						if($page->id) {
+							$label = $sanitizer->entities($page->get('title|name'));
+							$row[] = $page->editable()
+								? "<a href='{$page->editUrl}#" . self::tabId . "'>$label</a>"
+								: $label;
+						} else {
+							$row[] = '<em>' . sprintf($this->_('Page %d not found'), $action->pages_id) . '</em>';
+						}
+						break;
+
+					case 'template':
+						$row[] = $page->id ? $sanitizer->entities($page->template->getLabel()) : '';
+						break;
+
+					case 'created':
+						$user = $action->createdUser;
+						$cell = $action->created ? $datetime->date($this->_('Y-m-d H:i'), $action->created->getTimestamp()) : '';
+						if($user->id) $cell .= '<br><span class="detail">' . $sanitizer->entities($user->name) . '</span>';
+						$row[] = $cell;
+						break;
+
+					case 'buttons':
+						$row[] = $canManage ? $this->renderButtons($action, $inPage) : '';
+						break;
+				}
+			}
+
+			$table->row($withClasses($row), [
+				'class' => "ScheduledPageActionsTableRow is-$status",
+				'attrs' => [
+					'data-actionid' => $action->id,
+					'data-date' => $action->date ? $action->date->format('Y-m-d\\TH:i') : '',
+					'data-open' => $action->isDone() ? '0' : '1',
+				],
+			]);
+		}
+
+		// MarkupAdminDataTable renders nothing without rows, but new rows are added to the table by JS
+		if(!$actions->count()) {
+			$table->row($withClasses(array_fill(0, count($columns), '')), ['class' => 'ScheduledPageActionsPlaceholder']);
+		}
+
+
+		$out = $table->render();
+
+		// input row for new actions
+		if(count($options['addActions'])) {
+			$out = str_replace('</table>', $this->renderAddRow($options['addActions'], $columns) . '</table>', $out);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * @param Action $action
+	 * @param bool $inPage
+	 * @return string
+	 *
+	 */
+	protected function renderButtons(Action $action, bool $inPage): string {
+
+		$sanitizer = $this->wire()->sanitizer;
+		$buttons = [];
+		$params = $inPage ? ['return' => 'page'] : [];
+
+		// icon-only link with title and tooltip
+		$iconLink = function(string $icon, string $label, string $href, string $class = '', string $confirm = '') use($sanitizer) {
+			$label = $sanitizer->entities($label);
+			$confirm = $confirm !== '' ? " data-confirm='" . $sanitizer->entities($confirm) . "'" : '';
+			return "<a class='ScheduledPageActionsButton $class' href='$href' title='$label' aria-label='$label' uk-tooltip$confirm>" .
+				"<i class='fa fa-fw fa-$icon'></i></a>";
+		};
+
+		if(!$action->isDone() && $action->page->id && $this->isActionAllowed($action->name, $action->page)) {
+			$url = $this->getProcessUrl("execute/$action->id", $params, true);
+			if($url) $buttons[] = $iconLink('bolt', $this->_('Execute now'), $url, '', $this->_('Execute this action now?'));
+		}
+
+		if($inPage) {
+			$buttons[] = "<input type='hidden' class='ScheduledPageActionsDelete' name='ScheduledPageActions_delete[]' value=''>"
+				. $iconLink('trash-o', $this->_('Delete'), '#', 'ScheduledPageActionsDeleteToggle');
+		} else {
+			$url = $this->getProcessUrl("delete/$action->id", $params, true);
+			if($url) $buttons[] = $iconLink('trash-o', $this->_('Delete'), $url, '', $this->_('Delete this action?'));
+		}
+
+		return "<span class='ScheduledPageActionsButtons'>" . implode('', $buttons) . '</span>';
+	}
+
+	/* ****************************** Module config ************************************* */
+
+	/**
+	 * Module configuration
+	 *
+	 * Built here (and not in a ModuleConfig file), because ModuleConfig would overwrite
+	 * the values of the action checkboxes with the saved data.
+	 *
+	 * @param InputfieldWrapper $inputfields
+	 * @return InputfieldWrapper
+	 *
+	 */
+	public function getModuleConfigInputfields(InputfieldWrapper $inputfields) {
+
+		$modules = $this->wire()->modules;
+		$config = $this->wire()->config;
+		$config->scripts->add($config->urls->get('ScheduledPageActions') . 'ScheduledPageActions.js');
+		$config->styles->add($config->urls->get('ScheduledPageActions') . 'ScheduledPageActions.css');
+
+		/* ------------------------------ Templates ------------------------------ */
+
+		/** @var InputfieldAsmSelect $f */
+		$f = $modules->get('InputfieldAsmSelect');
+		$f->attr('name', 'templates');
+		$f->label = $this->_('Templates');
+		$f->description = $this->_('Pages using these templates get a “Schedule” tab in the page editor.');
+		$f->icon = 'cubes';
+		foreach($this->wire()->templates as $template) {
+			if($template->flags & Template::flagSystem) continue;
+			$f->addOption($template->id, $template->getLabel() . ($template->label ? " ($template->name)" : ''));
+		}
+		$f->attr('value', array_map('intval', (array) $this->templates));
+		$inputfields->add($f);
+
+		/* ------------------------------ Actions ------------------------------ */
+
+		$definitions = $this->getActionDefinitions();
+
+		/** @var InputfieldCheckboxes $f */
+		$f = $modules->get('InputfieldCheckboxes');
+		$f->attr('name', 'actions');
+		$f->label = $this->_('Actions');
+		$f->icon = 'bolt';
+		$f->description = $this->_('Only enabled actions can be scheduled. Pending actions of disabled actions fail when they are due.');
+		$f->notes = $this->_('Custom actions are registered with a hook, see README.') . "\n" .
+			$this->_('Users need the permission “scheduled-page-actions” and, at the time they schedule an action, the permission for the action itself.');
+		$f->entityEncodeText = false;
+		$sanitizer = $this->wire()->sanitizer;
+		foreach($definitions as $name => $definition) {
+			$label = '<strong>' . $sanitizer->entities($definition['label']) . '</strong>';
+			if(!$definition['builtIn']) $label .= ' <span class="detail">(' . $sanitizer->entities($name) . ')</span>';
+			if($definition['description']) $label .= ' – ' . $sanitizer->entities($definition['description']);
+			$f->addOption($name, $label);
+		}
+		$f->attr('value', array_keys($this->getActions()));
+		$inputfields->add($f);
+
+		/** @var InputfieldHidden $f */
+		$f = $modules->get('InputfieldHidden');
+		$f->attr('name', 'knownActions');
+		$f->attr('value', implode(',', array_keys($definitions)));
+		$inputfields->add($f);
+
+		/* ------------------------------ Execution ------------------------------ */
+
+		/** @var InputfieldFieldset $fieldset */
+		$fieldset = $modules->get('InputfieldFieldset');
+		$fieldset->label = $this->_('Execution');
+		$fieldset->icon = 'clock-o';
+		$inputfields->add($fieldset);
+
+		/** @var InputfieldRadios $f */
+		$f = $modules->get('InputfieldRadios');
+		$f->attr('name', 'trigger');
+		$f->label = $this->_('Trigger');
+		$f->description = $this->_('What executes the due actions?');
+		$f->addOption(self::triggerLazyCron, $this->_('LazyCron (triggered by page views)'));
+		$f->addOption(self::triggerProcessCronJobs, $this->_('ProcessCronJobs module'));
+		$f->addOption(self::triggerExternal, $this->_('Real cron job (cron.php)'));
+		$f->attr('value', $this->trigger);
+		$f->columnWidth = 50;
+		$fieldset->add($f);
+
+		// status / crontab per trigger (switched by ScheduledPageActions.js), followed by the interval select
+		$infos = [
+			self::triggerLazyCron => $this->renderModuleStatus(
+				'LazyCron',
+				$this->_('LazyCron is triggered by page views, so on sites with little traffic actions may be executed later than scheduled.')
+			),
+			self::triggerProcessCronJobs => $this->renderModuleStatus(
+				'ProcessCronJobs',
+				sprintf($this->_('The module registers the cron job “%s”, which can be monitored in the ProcessCronJobs admin.'), self::cronJobName),
+				'https://github.com/neuerituale/ProcessCronJobs'
+			),
+			self::triggerExternal => $this->renderCronInstructions(),
+		];
+		$prepend = '';
+		foreach($infos as $trigger => $markup) {
+			$hidden = $trigger === $this->trigger ? '' : ' hidden';
+			$prepend .= "<div class='ScheduledPageActionsTriggerInfo' data-trigger='$trigger'$hidden>$markup</div>";
+		}
+		$intervalHidden = $this->trigger === self::triggerExternal ? ' hidden' : '';
+		$prepend .= "<div class='ScheduledPageActionsInterval'$intervalHidden>"
+			. "<label for='Inputfield_interval'><strong>" . $this->_('Interval') . '</strong></label>';
+
+		/** @var InputfieldSelect $f */
+		$f = $modules->get('InputfieldSelect');
+		$f->attr('name', 'interval');
+		$f->label = $this->_('Details');
+		foreach(self::intervals as $name) $f->addOption($name, $name);
+		$f->attr('value', $this->interval);
+		$f->prependMarkup = $prepend;
+		$f->appendMarkup = '</div>';
+		$f->columnWidth = 50;
+		$fieldset->add($f);
+
+		/** @var InputfieldInteger $f */
+		$f = $modules->get('InputfieldInteger');
+		$f->attr('name', 'ttl');
+		$f->label = $this->_('Delete executed actions after (days)');
+		$f->notes = $this->_('“0” deletes actions right after execution, “-1” never deletes them.');
+		$f->inputType = 'number';
+		$f->min = -1;
+		$f->attr('value', (int) $this->ttl);
+		$fieldset->add($f);
+
+		return $inputfields;
+	}
+
+	/**
+	 * Installed / not installed message for a module
+	 *
+	 * @param string $name
+	 * @param string $info
+	 * @param string $downloadUrl
+	 * @return string
+	 *
+	 */
+	protected function renderModuleStatus(string $name, string $info, string $downloadUrl = ''): string {
+
+		$modules = $this->wire()->modules;
+		$sanitizer = $this->wire()->sanitizer;
+		$warning = "<i class='fa fa-fw fa-exclamation-triangle uk-text-warning'></i>";
+
+		if($modules->isInstalled($name)) {
+			$status = "<i class='fa fa-fw fa-check-circle uk-text-success'></i> " . sprintf($this->_('%s is installed.'), $name);
+		} elseif($modules->isInstallable($name)) {
+			$url = $this->wire()->config->urls->admin . 'module/installConfirm?name=' . urlencode($name);
+			$status = "$warning " . sprintf($this->_('%s is not installed.'), $name) . " <a href='$url'>" . $this->_('Install now') . '</a>';
+		} else {
+			$status = "$warning " . sprintf($this->_('%s is not available.'), $name);
+			if($downloadUrl) {
+				$status .= " <a href='" . $sanitizer->entities($downloadUrl) . "' target='_blank' rel='noopener'>" . $this->_('Download') . '</a>';
+			}
+		}
+
+		return "<p>$status</p><p class='detail'>" . $sanitizer->entities($info) . '</p>';
+	}
+
+	/**
+	 * Path and crontab example for cron.php
+	 *
+	 * @return string
+	 *
+	 */
+	protected function renderCronInstructions(): string {
+
+		$sanitizer = $this->wire()->sanitizer;
+		$cronScript = $this->wire()->config->paths->get('ScheduledPageActions') . 'cron.php';
+		$crontab = "* * * * * php $cronScript >/dev/null 2>&1";
+
+		return
+			'<p>' . sprintf($this->_('Add this line to the crontab of the web server user (%s) to check for due actions every minute:'), '<code>crontab -e</code>') . '</p>' .
+			"<pre class='ScheduledPageActionsCode'><code>" . $sanitizer->entities($crontab) . '</code></pre>' .
+			"<p class='detail'>" . $this->_('The cron job can also be used in addition to LazyCron or ProcessCronJobs.') . '</p>';
+	}
+
+	/* ****************************** Install ******************************************* */
+
+	public function ___install() {
+		$this->createTable();
+	}
+
+	public function ___uninstall() {
+		$this->wire()->database->exec('DROP TABLE IF EXISTS ' . self::tableName);
+	}
+
+	public function ___upgrade($fromVersion, $toVersion) {
+
+		$database = $this->wire()->database;
+
+		if(!$database->tableExists(self::tableName)) {
+			$this->createTable();
+		} else {
+			// migrate schema of version 1.0.0
+			$columns = $database->getColumns(self::tableName);
+			$database->exec('UPDATE ' . self::tableName . ' SET `date`=`created` WHERE `date` IS NULL');
+			$database->exec('
+				ALTER TABLE ' . self::tableName . '
+				MODIFY `date` DATETIME NOT NULL,
+				MODIFY `name` VARCHAR(128) NOT NULL,
+				MODIFY `done` DATETIME NULL DEFAULT NULL,
+				MODIFY `created` DATETIME NOT NULL
+			');
+			if(!in_array('error', $columns, true)) {
+				$database->exec('ALTER TABLE ' . self::tableName . ' ADD `error` TEXT NULL DEFAULT NULL AFTER `done`');
+			}
+			if(!$database->indexExists(self::tableName, 'done_date')) {
+				$database->exec('ALTER TABLE ' . self::tableName . ' ADD INDEX `done_date` (`done`, `date`)');
+			}
+			if(!$database->indexExists(self::tableName, 'pages_id')) {
+				$database->exec('ALTER TABLE ' . self::tableName . ' ADD INDEX `pages_id` (`pages_id`)');
+			}
+		}
+
+		// permission
+		$permissions = $this->wire()->permissions;
+		if(!$permissions->get(self::permissionName)->id) {
+			$permission = $permissions->add(self::permissionName);
+			$permission->title = 'Create and manage scheduled page actions';
+			$permission->save();
+		}
+
+		// move overview page below Setup (since 1.0.2)
+		$pages = $this->wire()->pages;
+		$processPage = $pages->get('template=admin, process=ProcessScheduledPageActions, include=all');
+		$setupPage = $pages->get($this->wire()->config->adminRootPageID)->child('name=setup, include=all');
+		if($processPage->id && $setupPage->id && $processPage->parent_id !== $setupPage->id) {
+			$processPage->of(false);
+			$processPage->parent = $setupPage;
+			$processPage->save();
+		}
+
+		// remove obsolete config keys
+		$modules = $this->wire()->modules;
+		$data = array_intersect_key($modules->getConfig($this), self::getDefaultConfig());
+		if(isset($data['actions']) && !is_array($data['actions'])) unset($data['actions']);
+		$modules->saveConfig($this, $data);
+	}
+
+	protected function createTable() {
+		$config = $this->wire()->config;
+		$this->wire()->database->exec('
+			CREATE TABLE IF NOT EXISTS ' . self::tableName . ' (
+				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+				`date` DATETIME NOT NULL,
+				`name` VARCHAR(128) NOT NULL,
+				`pages_id` INT UNSIGNED NOT NULL DEFAULT 0,
+				`done` DATETIME NULL DEFAULT NULL,
+				`error` TEXT NULL DEFAULT NULL,
+				`created` DATETIME NOT NULL,
+				`created_users_id` INT UNSIGNED NOT NULL DEFAULT 0,
+				PRIMARY KEY (`id`),
+				INDEX `done_date` (`done`, `date`),
+				INDEX `pages_id` (`pages_id`)
+			) ENGINE=' . $config->dbEngine . ' DEFAULT CHARSET=' . $config->dbCharset
+		);
+	}
+}
