@@ -128,6 +128,9 @@
 .ScheduledPageActionsCode { white-space: pre-wrap; word-break: break-all; }
 
 /* Module config: details next to the trigger */
+/* own classes instead of uk-text-success/-warning, AdminThemeUikit gives those a background */
+.ScheduledPageActionsStatusIcon.is-ok { color: var(--pw-status-success-fg, #2a8a3e); }
+.ScheduledPageActionsStatusIcon.is-warning { color: var(--pw-status-warning-fg, #c98a00); }
 .ScheduledPageActionsTriggerInfo p { margin: 0 0 .5em; }
 .ScheduledPageActionsTriggerInfo p.detail { opacity: .8; }
 .ScheduledPageActionsInterval { margin-top: 1em; }

@@ -1361,10 +1361,10 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 
 		$modules = $this->wire()->modules;
 		$sanitizer = $this->wire()->sanitizer;
-		$warning = "<i class='fa fa-fw fa-exclamation-triangle uk-text-warning'></i>";
+		$warning = "<i class='fa fa-fw fa-exclamation-triangle ScheduledPageActionsStatusIcon is-warning'></i>";
 
 		if($modules->isInstalled($name)) {
-			$status = "<i class='fa fa-fw fa-check-circle uk-text-success'></i> " . sprintf($this->_('%s is installed.'), $name);
+			$status = "<i class='fa fa-fw fa-check-circle ScheduledPageActionsStatusIcon is-ok'></i> " . sprintf($this->_('%s is installed.'), $name);
 		} elseif($modules->isInstallable($name)) {
 			$url = $this->wire()->config->urls->admin . 'module/installConfirm?name=' . urlencode($name);
 			$install = $this->_('Install now');
