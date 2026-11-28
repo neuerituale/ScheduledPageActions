@@ -19,7 +19,7 @@ class ProcessScheduledPageActions extends Process implements Module {
 			'title' => __('Scheduled Page Actions'),
 			'summary' => __('Overview of all scheduled page actions.'),
 			'author' => 'Neue Rituale',
-			'version' => 102,
+			'version' => 104,
 			'icon' => 'clock-o',
 			'requires' => ['ScheduledPageActions'],
 			'permission' => 'scheduled-page-actions',

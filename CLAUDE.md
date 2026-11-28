@@ -12,6 +12,8 @@ There is no build step, linter config or test suite. Verify changes with:
 - small bootstrap scripts (`include '<site root>/index.php';` then use `wire()`) for API-level checks; CLI runs as guest, use `wire('users')->setCurrentUser(...)` and `$modules->getModule('ProcessScheduledPageActions', ['noPermissionCheck' => true])` where needed
 - the admin in the browser (Modules > Refresh after changing module info / version; bumping `version` triggers `___upgrade()`)
 
+Both modules (`ScheduledPageActions`, `ProcessScheduledPageActions`) always share the same `version` — bump them together.
+
 Methods prefixed with `___` are hookable — call them without the prefix.
 
 ## Architecture
