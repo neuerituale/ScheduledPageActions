@@ -14,6 +14,16 @@ Schedule actions like *publish*, *unpublish* or *hide* for ProcessWire pages. Ed
 - Works with LazyCron, ProcessCronJobs or a system cron job (`cron.php`)
 - Executed and failed actions are logged and cleaned up automatically after a configurable number of days
 
+## Screenshots
+
+**Schedule tab in the page editor** – scheduled and executed actions of the page; new actions are added in the last row.
+
+![Schedule tab in the page editor](docs/PageTab.png)
+
+**Overview under *Setup > Scheduled Page Actions*** – all actions of all pages, the next ones on top.
+
+![Overview of all scheduled actions](docs/ProcessPage.png)
+
 ## Admin themes
 
 Works with AdminThemeUikit and [AdminThemeBridge](https://github.com/theoretic/bridge). The module needs neither
