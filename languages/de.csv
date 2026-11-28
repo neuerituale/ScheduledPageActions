@@ -1,0 +1,101 @@
+en,de,description,file,hash
+"Scheduled Page Actions","Geplante Seitenaktionen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,280cb515d3d212339d3a888d69db8a4f
+"Schedule actions like publish, unpublish or hide for pages.","Plant Aktionen wie Veröffentlichen, Nicht veröffentlichen oder Verstecken für Seiten.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,8156e01f632f3525c4fe53752d47fbe2
+Publish,Veröffentlichen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,110a4b01beabd53b661a47d4b44bd7a8
+"Publishes the page (removes the “unpublished” status).","Veröffentlicht die Seite (entfernt den Status „unveröffentlicht“).",,site/modules/ScheduledPageActions/ScheduledPageActions.module,84404e58c0b79813df9158d72a341ed5
+Unpublish,"Nicht veröffentlichen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,181e9a13059454fb2212f1bf10f394ac
+"Unpublishes the page, it is no longer visible on the website.","Setzt die Seite auf unveröffentlicht, sie ist auf der Website nicht mehr sichtbar.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,5c3e9308ef3040e9c448f0f40cd71b63
+Hide,Verstecken,,site/modules/ScheduledPageActions/ScheduledPageActions.module,62a5e490880a92eef74f167d9dc6dca0
+"Hides the page in navigations and lists (adds the “hidden” status), it can still be accessed by its URL.","Versteckt die Seite in Navigationen und Listen (Status „versteckt“), über ihre URL ist sie weiterhin erreichbar.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,bd602bc227987876d2690d835f1d7c58
+Unhide,"Nicht mehr verstecken",,site/modules/ScheduledPageActions/ScheduledPageActions.module,c41263e9868393a11717a8fd89de95f8
+"Shows the page in navigations and lists again (removes the “hidden” status).","Zeigt die Seite wieder in Navigationen und Listen (entfernt den Status „versteckt“).",,site/modules/ScheduledPageActions/ScheduledPageActions.module,b7f873525f47314f168f19b001f164f6
+Lock,Sperren,,site/modules/ScheduledPageActions/ScheduledPageActions.module,b485167c5b0e59d47009a16f90fe2659
+"Locks the page, it can no longer be edited or deleted.","Sperrt die Seite, sie kann nicht mehr bearbeitet oder gelöscht werden.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,ecaaf32a100bab00d13f09f956567ef8
+Unlock,Entsperren,,site/modules/ScheduledPageActions/ScheduledPageActions.module,7e7123b0d269ad5d9ec8d12c52a8ed8a
+"Unlocks the page, it can be edited again.","Entsperrt die Seite, sie kann wieder bearbeitet werden.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,244e38b4d0ab04d7fa3e4c56e9868d25
+"Move to trash","In den Papierkorb",,site/modules/ScheduledPageActions/ScheduledPageActions.module,a113bb044184a62aad6591f3b2b12c6a
+"Moves the page and its children to the trash.","Verschiebt die Seite samt Unterseiten in den Papierkorb.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,7cdfe7c106673a94aef575bc89ce17e6
+"Unknown action (%s)","Unbekannte Aktion (%s)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,a5643c3734005515a33466597455a5a5
+Schedule,Zeitplan,,site/modules/ScheduledPageActions/ScheduledPageActions.module,25f7347236b51a5eae4ba01a7862cb55
+"Scheduled actions","Geplante Aktionen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,72499a83790e69de5a64c75df5368457
+"New actions and deletions are saved together with the page.","Neue Aktionen und Löschungen werden zusammen mit der Seite gespeichert.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,39da9965ab299d1f09e1fda59a492f02
+"Times are in the server time zone (%s).","Zeiten in der Server-Zeitzone (%s).",,site/modules/ScheduledPageActions/ScheduledPageActions.module,2a1eaf078b53c43ec4d63a4972ffc3bc
+"Choose action …","Aktion wählen …",,site/modules/ScheduledPageActions/ScheduledPageActions.module,364d69201892f6ee8ad2542aacb9ddbb
+"Show all actions","Alle Aktionen anzeigen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,dfd0e463fc6d3fd2c6b805bc409da33f
+Close,Schließen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,d3d2e617335f08df83599665eef8a418
+"Available actions","Verfügbare Aktionen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,402e83dfcdabd3e8a2b2d319abc8c5cf
+"Click an action to choose it.","Klicke auf eine Aktion, um sie auszuwählen.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,40f0f37ce2281f6f356b3dc90d4e1922
+"Add action","Aktion hinzufügen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,8172da4e3579d5e21463da163f1a0afc
+Date,Datum,,site/modules/ScheduledPageActions/ScheduledPageActions.module,44749712dbec183e983dcd78a7736c41
+Action,Aktion,,site/modules/ScheduledPageActions/ScheduledPageActions.module,004bf6c9a40003140292e97330236c53
+New,Neu,,site/modules/ScheduledPageActions/ScheduledPageActions.module,03c2e7e41ffc181a4e84080b4710e81e
+Remove,Entfernen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,1063e38cb53d94d386f21227fcd84717
+"when the page is saved","beim Speichern der Seite",,site/modules/ScheduledPageActions/ScheduledPageActions.module,99218bf0e67ed337e12e6549c477003a
+"%d scheduled action deleted","%d geplante Aktion gelöscht",,site/modules/ScheduledPageActions/ScheduledPageActions.module,03d08d708ff497891294ce8b74f328dd
+"%d scheduled actions deleted","%d geplante Aktionen gelöscht",,site/modules/ScheduledPageActions/ScheduledPageActions.module,a41100b01d152c86a0166e31bfaf47f8
+"Scheduled action not saved: please choose an action and a date.","Geplante Aktion nicht gespeichert: Bitte Aktion und Datum wählen.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,e87268d0773330f4c46813dbcbea43c3
+"Scheduled action not saved: invalid date ""%s"".","Geplante Aktion nicht gespeichert: ungültiges Datum „%s“.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,2324fcc28e21e2578e2f5af9b81f4095
+"You are not allowed to schedule the action ""%s"" for this page.","Du darfst die Aktion „%s“ für diese Seite nicht planen.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,919b90682a4f14abc8cd61475d656247
+"The date of the action ""%s"" is in the past, it will be executed with the next run.","Das Datum der Aktion „%s“ liegt in der Vergangenheit, sie wird beim nächsten Lauf ausgeführt.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,f587b96bebbc5c216cd53b1ad7968762
+"%d action scheduled","%d Aktion geplant",,site/modules/ScheduledPageActions/ScheduledPageActions.module,87f433f18b6c880ca1b423f2255cbcde
+"%d actions scheduled","%d Aktionen geplant",,site/modules/ScheduledPageActions/ScheduledPageActions.module,67e147112948fd123ab0549a97cc1af4
+Pending,Geplant,,site/modules/ScheduledPageActions/ScheduledPageActions.module,2d13df6f8b5e4c5af9f87e0dc39df69d
+Due,Fällig,,site/modules/ScheduledPageActions/ScheduledPageActions.module,d0363921c897ec48ae2a05228c825d0d
+Done,Erledigt,,site/modules/ScheduledPageActions/ScheduledPageActions.module,f92965e2c8a7afb3c1b9a5c09a263636
+Failed,Fehlgeschlagen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,d7c8c85bf79bbe1b7188497c32c3b0ca
+Status,Status,,site/modules/ScheduledPageActions/ScheduledPageActions.module,ec53a8c4f07baed5d8825072c89799be
+Page,Seite,,site/modules/ScheduledPageActions/ScheduledPageActions.module,193cfc9be3b995831c6af2fea6650e60
+Template,Template,,site/modules/ScheduledPageActions/ScheduledPageActions.module,278c491bdd8a53618c149c4ac790da34
+Created,Erstellt,,site/modules/ScheduledPageActions/ScheduledPageActions.module,0eceeb45861f9585dd7a97a3e36f85c6
+"Y-m-d H:i","d.m.Y H:i",,site/modules/ScheduledPageActions/ScheduledPageActions.module,6a73e132a6818bc067a0cdec443689a1
+"executed %s","ausgeführt %s",,site/modules/ScheduledPageActions/ScheduledPageActions.module,a551aea80f27a6b18e78bb37c9f00b5f
+"Page %d not found","Seite %d nicht gefunden",,site/modules/ScheduledPageActions/ScheduledPageActions.module,c70e7158e15900ff1bcc8bd24cf7fe74
+"Execute now","Jetzt ausführen",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9bf7b8a9b552855906e34e8907c95d19
+"Execute this action now?","Diese Aktion jetzt ausführen?",,site/modules/ScheduledPageActions/ScheduledPageActions.module,3bb09b70f71a8c262c19e2a47c950b89
+Delete,Löschen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,f2a6c498fb90ee345d997f888fce3b18
+"Delete this action?","Diese Aktion löschen?",,site/modules/ScheduledPageActions/ScheduledPageActions.module,8b323c7d6a7d57e75c66dbdb9de74e2d
+Templates,Templates,,site/modules/ScheduledPageActions/ScheduledPageActions.module,7df96b18c230f90ada0a9e2307226338
+"Pages using these templates get a “Schedule” tab in the page editor.","Seiten mit diesen Templates erhalten im Seiteneditor einen Tab „Zeitplan“.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,0eecd15c2a29f265ff99dd5234b63e44
+Actions,Aktionen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,06df33001c1d7187fdd81ea1f5b277aa
+"Only enabled actions can be scheduled. Pending actions of disabled actions fail when they are due.","Nur aktivierte Aktionen können geplant werden. Geplante Aktionen deaktivierter Aktionen schlagen fehl, sobald sie fällig sind.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,4989bb46864f0d6da8bdd1ad25170e8b
+"Custom actions are registered with a hook, see README.","Eigene Aktionen werden per Hook registriert, siehe README.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,87da7fd0f525de813f9325427a715c08
+"Users need the permission “scheduled-page-actions” and, at the time they schedule an action, the permission for the action itself.","Benutzer benötigen die Berechtigung „scheduled-page-actions“ und zum Zeitpunkt der Planung die Berechtigung für die Aktion selbst.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,334a1733e0ac59c78887f55d29426158
+Execution,Ausführung,,site/modules/ScheduledPageActions/ScheduledPageActions.module,8f44785c8c19412c5b6611db30984514
+Trigger,Auslöser,,site/modules/ScheduledPageActions/ScheduledPageActions.module,f698f67f5666aff10729d8a1cb1c14d2
+"What executes the due actions?","Was führt die fälligen Aktionen aus?",,site/modules/ScheduledPageActions/ScheduledPageActions.module,60fcc3f25d53e57a8945c7c18e544fc0
+"LazyCron (triggered by page views)","LazyCron (durch Seitenaufrufe ausgelöst)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,e92ac4b2916e8d10ac611ac7ece6ea7b
+"ProcessCronJobs module","Modul ProcessCronJobs",,site/modules/ScheduledPageActions/ScheduledPageActions.module,cbd680e38274e2f9f674b933edce59c6
+"Real cron job (cron.php)","Echter Cronjob (cron.php)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9f4779a839afa50e35d2df92b42f4e3e
+"LazyCron is triggered by page views, so on sites with little traffic actions may be executed later than scheduled.","LazyCron wird durch Seitenaufrufe ausgelöst, auf Seiten mit wenig Traffic werden Aktionen daher eventuell später als geplant ausgeführt.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,075042071d602bd4a151079bf7fefa1f
+"The module registers the cron job “%s”, which can be monitored in the ProcessCronJobs admin.","Das Modul registriert den Cronjob „%s“, der im ProcessCronJobs-Admin überwacht werden kann.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,de4c5fe5e65b4d3e92804ab7acecbec6
+Interval,Intervall,,site/modules/ScheduledPageActions/ScheduledPageActions.module,d16dd01adf735ed9b87eebff5fc39ce5
+Details,Details,,site/modules/ScheduledPageActions/ScheduledPageActions.module,3ec365dd533ddb7ef3d1c111186ce872
+"Delete executed actions after (days)","Ausgeführte Aktionen löschen nach (Tagen)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,ca38fd3ecdc36d6979741a75ab53531a
+"“0” deletes actions right after execution, “-1” never deletes them.","„0“ löscht Aktionen direkt nach der Ausführung, „-1“ löscht sie nie.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,4eceb8b85793f051fa6d91336fe7cb02
+"%s is installed.","%s ist installiert.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,3b3035730d9f0a06394943352d44a0c0
+"%s is not installed.","%s ist nicht installiert.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,bde4bb4255f361155430aa63e8d080e7
+"Install now","Jetzt installieren",,site/modules/ScheduledPageActions/ScheduledPageActions.module,edf9185ad48a0b1274fd4f19c7d42d54
+"%s is not available.","%s ist nicht verfügbar.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,1f836fff06cee6f56412cd841adb6999
+Download,Herunterladen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,801ab24683a4a8c433c6eb40c48bcd9d
+"Add this line to the crontab of the web server user (%s) to check for due actions every minute:","Füge diese Zeile in die Crontab des Webserver-Benutzers (%s) ein, um jede Minute nach fälligen Aktionen zu suchen:",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9562db71c872c742c364defb1036f7c8
+"The cron job can also be used in addition to LazyCron or ProcessCronJobs.","Der Cronjob kann auch zusätzlich zu LazyCron oder ProcessCronJobs verwendet werden.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9ffcb88f008ab59c517e4747286e0094
+"direct (on every call of the cron path)","direkt (bei jedem Aufruf des Cron-Pfads)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,cbc2af87ca21b4157d2c481047ef101e
+"ProcessCronJobs needs a real cron job that calls its path, e.g. every minute:","ProcessCronJobs benötigt einen echten Cronjob, der seinen Pfad aufruft, z. B. jede Minute:",,site/modules/ScheduledPageActions/ScheduledPageActions.module,4e8272d8fec494f7c2f58882115b90ff
+"The interval limits how often the job runs, “direct” runs it on every call.","Das Intervall begrenzt, wie oft der Job läuft, „direkt“ führt ihn bei jedem Aufruf aus.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,2dec7a98e68c8101217aab85cb657851
+"Scheduled Page Actions","Geplante Seitenaktionen",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,280cb515d3d212339d3a888d69db8a4f
+"Overview of all scheduled page actions.","Übersicht aller geplanten Seitenaktionen.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,5eed0448e2454487478c1ca9367d7693
+"The action “%s” was executed.","Die Aktion „%s“ wurde ausgeführt.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,0a6221827bcaba6c8757bef196c88591
+"The action “%s” failed: %s","Die Aktion „%s“ ist fehlgeschlagen: %s",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,d2ba10e585e2af19435b5a433b9ea7db
+"This action can not be executed.","Diese Aktion kann nicht ausgeführt werden.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,48008073185c81072f86ba709f5fc00c
+"Action deleted.","Aktion gelöscht.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,dc09b98301ac89e6f91ce87f615c892d
+"Action not found.","Aktion nicht gefunden.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,a130ecd03d333805829b11f98cc9c0f9
+"Invalid request, please try again.","Ungültige Anfrage, bitte erneut versuchen.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,97285423e1068cd499cc1db6979d582e
+"Y-m-d H:i","d.m.Y H:i",,site/modules/ScheduledPageActions/views/execute.php,6a73e132a6818bc067a0cdec443689a1
+never,nie,,site/modules/ScheduledPageActions/views/execute.php,c7561db7a418dd39b2201dfe110ab4a4
+"external cron job","externer Cronjob",,site/modules/ScheduledPageActions/views/execute.php,422a4b306908e24685f2edba6d9820e2
+"Executed actions are deleted after %d days.","Ausgeführte Aktionen werden nach %d Tagen gelöscht.",,site/modules/ScheduledPageActions/views/execute.php,f3703ace19fc17436344659846e93439
+"Executed actions are deleted immediately.","Ausgeführte Aktionen werden sofort gelöscht.",,site/modules/ScheduledPageActions/views/execute.php,96a176836b526768321c7c43751d419e
+"Executed actions are never deleted.","Ausgeführte Aktionen werden nie gelöscht.",,site/modules/ScheduledPageActions/views/execute.php,03d0fca0fadf9154b2a08ec7521967ec
+"Last run: %s","Letzter Lauf: %s",,site/modules/ScheduledPageActions/views/execute.php,853929a9816755d7f5717b2fb99ea1ba
+"Trigger: %s","Auslöser: %s",,site/modules/ScheduledPageActions/views/execute.php,13f8fffa91323134ea3a6f7859875109
+"No actions scheduled.","Keine Aktionen geplant.",,site/modules/ScheduledPageActions/views/execute.php,7679a1b38d7027bc99da019064044f3d

@@ -16,7 +16,7 @@ namespace ProcessWire;
  * via LazyCron, ProcessCronJobs or a real cron job (cron.php).
  *
  * @property string $trigger lazyCron|processCronJobs|external
- * @property string $interval LazyCron interval name, e.g. "everyMinute"
+ * @property string $interval LazyCron interval name, e.g. "everyMinute", or "direct" (ProcessCronJobs only)
  * @property int $ttl Days after which executed actions are deleted (-1 = never)
  * @property array $templates IDs of templates which can have scheduled actions
  * @property array $actions Names of enabled actions
@@ -52,6 +52,11 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 	const triggerLazyCron = 'lazyCron';
 	const triggerProcessCronJobs = 'processCronJobs';
 	const triggerExternal = 'external';
+
+	/**
+	 * ProcessCronJobs only: run on every call of the cron path (no interval)
+	 */
+	const intervalDirect = 'direct';
 
 	/**
 	 * Intervals (same names as LazyCron and ProcessCronJobs use)
@@ -126,8 +131,8 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 	public function init() {
 
 		// LazyCron
-		if($this->trigger === self::triggerLazyCron && in_array($this->interval, self::intervals, true)) {
-			$this->addHookAfter('LazyCron::' . $this->interval, $this, 'hookLazyCron');
+		if($this->trigger === self::triggerLazyCron) {
+			$this->addHookAfter('LazyCron::' . $this->getLazyCronInterval(), $this, 'hookLazyCron');
 		}
 
 		// Page edit
@@ -691,11 +696,32 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 
 	public function hookProcessCronJobsRegister(HookEvent $event) {
 		if($this->trigger !== self::triggerProcessCronJobs) return;
-		$event->object->add(
-			self::cronJobName,
-			function() { $this->run(); },
-			['lazyCron' => 'LazyCron::' . $this->interval]
-		);
+		// direct: the job runs on every call of the ProcessCronJobs path
+		$options = $this->interval === self::intervalDirect ? [] : ['lazyCron' => 'LazyCron::' . $this->getLazyCronInterval()];
+		$event->object->add(self::cronJobName, function() { $this->run(); }, $options);
+	}
+
+	/**
+	 * Configured interval as LazyCron interval name ("direct" and unknown values fall back to everyMinute)
+	 *
+	 * @return string
+	 *
+	 */
+	public function getLazyCronInterval(): string {
+		return in_array($this->interval, self::intervals, true) ? $this->interval : 'everyMinute';
+	}
+
+	/**
+	 * Label of the configured interval
+	 *
+	 * @return string
+	 *
+	 */
+	public function getIntervalLabel(): string {
+		if($this->trigger === self::triggerProcessCronJobs && $this->interval === self::intervalDirect) {
+			return $this->_('direct (on every call of the cron path)');
+		}
+		return $this->getLazyCronInterval();
 	}
 
 	/* ****************************** Page edit ***************************************** */
@@ -1173,7 +1199,8 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 
 		if(!$action->isDone() && $action->page->id && $this->isActionAllowed($action->name, $action->page)) {
 			$url = $this->getProcessUrl("execute/$action->id", $params, true);
-			if($url) $buttons[] = $iconLink('bolt', $this->_('Execute now'), $url, '', $this->_('Execute this action now?'));
+			$confirm = $this->_('Execute this action now?');
+			if($url) $buttons[] = $iconLink('bolt', $this->_('Execute now'), $url, '', $confirm);
 		}
 
 		if($inPage) {
@@ -1181,7 +1208,8 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 				. $iconLink('trash-o', $this->_('Delete'), '#', 'ScheduledPageActionsDeleteToggle');
 		} else {
 			$url = $this->getProcessUrl("delete/$action->id", $params, true);
-			if($url) $buttons[] = $iconLink('trash-o', $this->_('Delete'), $url, '', $this->_('Delete this action?'));
+			$confirm = $this->_('Delete this action?');
+			if($url) $buttons[] = $iconLink('trash-o', $this->_('Delete'), $url, '', $confirm);
 		}
 
 		return "<span class='ScheduledPageActionsButtons'>" . implode('', $buttons) . '</span>';
@@ -1280,7 +1308,7 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 				'ProcessCronJobs',
 				sprintf($this->_('The module registers the cron job “%s”, which can be monitored in the ProcessCronJobs admin.'), self::cronJobName),
 				'https://github.com/neuerituale/ProcessCronJobs'
-			),
+			) . $this->renderProcessCronJobsInstructions(),
 			self::triggerExternal => $this->renderCronInstructions(),
 		];
 		$prepend = '';
@@ -1297,7 +1325,11 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 		$f->attr('name', 'interval');
 		$f->label = $this->_('Details');
 		foreach(self::intervals as $name) $f->addOption($name, $name);
-		$f->attr('value', $this->interval);
+		// "direct" only exists for ProcessCronJobs (ScheduledPageActions.js toggles it)
+		$directAttrs = ['data-trigger' => self::triggerProcessCronJobs];
+		if($this->trigger !== self::triggerProcessCronJobs) $directAttrs['disabled'] = 'disabled';
+		$f->addOption(self::intervalDirect, $this->_('direct (on every call of the cron path)'), $directAttrs);
+		$f->attr('value', $this->trigger === self::triggerProcessCronJobs ? $this->interval : $this->getLazyCronInterval());
 		$f->prependMarkup = $prepend;
 		$f->appendMarkup = '</div>';
 		$f->columnWidth = 50;
@@ -1335,7 +1367,8 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 			$status = "<i class='fa fa-fw fa-check-circle uk-text-success'></i> " . sprintf($this->_('%s is installed.'), $name);
 		} elseif($modules->isInstallable($name)) {
 			$url = $this->wire()->config->urls->admin . 'module/installConfirm?name=' . urlencode($name);
-			$status = "$warning " . sprintf($this->_('%s is not installed.'), $name) . " <a href='$url'>" . $this->_('Install now') . '</a>';
+			$install = $this->_('Install now');
+			$status = "$warning " . sprintf($this->_('%s is not installed.'), $name) . " <a href='$url'>$install</a>";
 		} else {
 			$status = "$warning " . sprintf($this->_('%s is not available.'), $name);
 			if($downloadUrl) {
@@ -1362,6 +1395,30 @@ class ScheduledPageActions extends WireData implements Module, ConfigurableModul
 			'<p>' . sprintf($this->_('Add this line to the crontab of the web server user (%s) to check for due actions every minute:'), '<code>crontab -e</code>') . '</p>' .
 			"<pre class='ScheduledPageActionsCode'><code>" . $sanitizer->entities($crontab) . '</code></pre>' .
 			"<p class='detail'>" . $this->_('The cron job can also be used in addition to LazyCron or ProcessCronJobs.') . '</p>';
+	}
+
+	/**
+	 * Crontab example for the ProcessCronJobs path
+	 *
+	 * @return string
+	 *
+	 */
+	protected function renderProcessCronJobsInstructions(): string {
+
+		$modules = $this->wire()->modules;
+		if(!$modules->isInstalled('ProcessCronJobs')) return '';
+
+		$sanitizer = $this->wire()->sanitizer;
+		$config = $this->wire()->config;
+		$moduleConfig = $modules->getConfig('ProcessCronJobs');
+		$url = $config->urls->httpRoot . trim($moduleConfig['path'] ?? 'cron', '/') . '/';
+		if(!empty($moduleConfig['secret'])) $url .= trim($moduleConfig['secret']) . '/';
+		$crontab = "* * * * * curl --silent \"$url\" >/dev/null 2>&1";
+
+		return
+			'<p>' . $this->_('ProcessCronJobs needs a real cron job that calls its path, e.g. every minute:') . '</p>' .
+			"<pre class='ScheduledPageActionsCode'><code>" . $sanitizer->entities($crontab) . '</code></pre>' .
+			"<p class='detail'>" . $this->_('The interval limits how often the job runs, “direct” runs it on every call.') . '</p>';
 	}
 
 	/* ****************************** Install ******************************************* */

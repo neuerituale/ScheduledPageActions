@@ -27,7 +27,7 @@ $triggers = [
 	ScheduledPageActions::triggerExternal => __('external cron job'),
 ];
 $trigger = $triggers[$module->trigger] ?? $module->trigger;
-if($module->trigger !== ScheduledPageActions::triggerExternal) $trigger .= ', ' . $module->interval;
+if($module->trigger !== ScheduledPageActions::triggerExternal) $trigger .= ', ' . $module->getIntervalLabel();
 
 $ttl = (int) $module->ttl;
 if($ttl > 0) $notes = sprintf(__('Executed actions are deleted after %d days.'), $ttl);

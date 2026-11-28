@@ -43,7 +43,7 @@ Bridge's design tokens (`--pw-surface`, `--pw-line`, `--pw-status-*` …) with f
 | Templates | Pages using these templates get the “Schedule” tab. Actions of pages using other templates fail when they are due. |
 | Actions | All registered actions (built-in and custom) with their description. Disabled actions cannot be scheduled, and pending ones fail when they are due. Lock, Unlock and Move to trash are disabled by default; newly registered custom actions are enabled unless they set `'enabled' => false`. |
 | Trigger | `LazyCron`, `ProcessCronJobs` or `Real cron job`. The details next to it show whether the module is installed and the interval, or the crontab line for `cron.php`. |
-| Interval | How often LazyCron / ProcessCronJobs checks for due actions. |
+| Interval | How often LazyCron / ProcessCronJobs checks for due actions. ProcessCronJobs also offers *direct* (on every call of its cron path). |
 | Delete executed actions after (days) | `0` deletes actions right after execution, `-1` never deletes them. |
 
 ## Permissions
@@ -107,6 +107,15 @@ $modules->get('ScheduledPageActions')->run();
 Install [ProcessCronJobs](https://github.com/neuerituale/ProcessCronJobs), choose *ProcessCronJobs* as trigger and an
 interval. The module registers the cron job `ScheduledPageActions`, which you can monitor and run in the ProcessCronJobs
 admin.
+
+ProcessCronJobs runs its jobs when its path is called (default `/cron/`), usually by a real cron job:
+
+```
+* * * * * curl --silent "https://example.com/cron/" >/dev/null 2>&1
+```
+
+The interval limits how often the job runs on these calls. *direct* (only available for ProcessCronJobs) runs it on
+every call, so the cron job alone controls the timing.
 
 ## Custom actions
 
@@ -206,6 +215,10 @@ $spa->findActions(['done' => false]);       // pending and due actions
 
 - `scheduled-page-actions-success`
 - `scheduled-page-actions-errors`
+
+## Translations
+
+A German translation ships in `languages/de.csv`. With LanguageSupport installed, open *Modules > Site > Scheduled Page Actions* and click *install translations* (ProcessWire >= 3.0.181) to import it into a language of your choice.
 
 ## License
 

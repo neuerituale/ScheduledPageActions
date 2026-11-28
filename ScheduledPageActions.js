@@ -168,6 +168,11 @@
 		});
 		document.querySelectorAll('.ScheduledPageActionsInterval').forEach(function(interval) {
 			interval.hidden = input.value === 'external';
+			// options that only exist for one trigger (e.g. "direct" for ProcessCronJobs)
+			interval.querySelectorAll('option[data-trigger]').forEach(function(option) {
+				option.disabled = option.dataset.trigger !== input.value;
+				if(option.disabled && option.selected) option.closest('select').value = 'everyMinute';
+			});
 		});
 	};
 
