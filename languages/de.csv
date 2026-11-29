@@ -54,34 +54,35 @@ Created,Erstellt,,site/modules/ScheduledPageActions/ScheduledPageActions.module,
 "Execute this action now?","Diese Aktion jetzt ausführen?",,site/modules/ScheduledPageActions/ScheduledPageActions.module,3bb09b70f71a8c262c19e2a47c950b89
 Delete,Löschen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,f2a6c498fb90ee345d997f888fce3b18
 "Delete this action?","Diese Aktion löschen?",,site/modules/ScheduledPageActions/ScheduledPageActions.module,8b323c7d6a7d57e75c66dbdb9de74e2d
-Templates,Templates,,site/modules/ScheduledPageActions/ScheduledPageActions.module,7df96b18c230f90ada0a9e2307226338
-"Pages using these templates get a “Schedule” tab in the page editor.","Seiten mit diesen Templates erhalten im Seiteneditor einen Tab „Zeitplan“.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,0eecd15c2a29f265ff99dd5234b63e44
-Actions,Aktionen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,06df33001c1d7187fdd81ea1f5b277aa
-"Only enabled actions can be scheduled. Pending actions of disabled actions fail when they are due.","Nur aktivierte Aktionen können geplant werden. Geplante Aktionen deaktivierter Aktionen schlagen fehl, sobald sie fällig sind.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,4989bb46864f0d6da8bdd1ad25170e8b
-"Custom actions are registered with a hook, see README.","Eigene Aktionen werden per Hook registriert, siehe README.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,87da7fd0f525de813f9325427a715c08
-"Users need the permission “scheduled-page-actions” and, at the time they schedule an action, the permission for the action itself.","Benutzer benötigen die Berechtigung „scheduled-page-actions“ und zum Zeitpunkt der Planung die Berechtigung für die Aktion selbst.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,334a1733e0ac59c78887f55d29426158
-Execution,Ausführung,,site/modules/ScheduledPageActions/ScheduledPageActions.module,8f44785c8c19412c5b6611db30984514
-Trigger,Auslöser,,site/modules/ScheduledPageActions/ScheduledPageActions.module,f698f67f5666aff10729d8a1cb1c14d2
-"What executes the due actions?","Was führt die fälligen Aktionen aus?",,site/modules/ScheduledPageActions/ScheduledPageActions.module,60fcc3f25d53e57a8945c7c18e544fc0
-"LazyCron (triggered by page views)","LazyCron (durch Seitenaufrufe ausgelöst)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,e92ac4b2916e8d10ac611ac7ece6ea7b
-"ProcessCronJobs module","Modul ProcessCronJobs",,site/modules/ScheduledPageActions/ScheduledPageActions.module,cbd680e38274e2f9f674b933edce59c6
-"Real cron job (cron.php)","Echter Cronjob (cron.php)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9f4779a839afa50e35d2df92b42f4e3e
-"LazyCron is triggered by page views, so on sites with little traffic actions may be executed later than scheduled.","LazyCron wird durch Seitenaufrufe ausgelöst, auf Seiten mit wenig Traffic werden Aktionen daher eventuell später als geplant ausgeführt.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,075042071d602bd4a151079bf7fefa1f
-"The module registers the cron job “%s”, which can be monitored in the ProcessCronJobs admin.","Das Modul registriert den Cronjob „%s“, der im ProcessCronJobs-Admin überwacht werden kann.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,de4c5fe5e65b4d3e92804ab7acecbec6
-Interval,Intervall,,site/modules/ScheduledPageActions/ScheduledPageActions.module,d16dd01adf735ed9b87eebff5fc39ce5
-Details,Details,,site/modules/ScheduledPageActions/ScheduledPageActions.module,3ec365dd533ddb7ef3d1c111186ce872
-"Delete executed actions after (days)","Ausgeführte Aktionen löschen nach (Tagen)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,ca38fd3ecdc36d6979741a75ab53531a
-"“0” deletes actions right after execution, “-1” never deletes them.","„0“ löscht Aktionen direkt nach der Ausführung, „-1“ löscht sie nie.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,4eceb8b85793f051fa6d91336fe7cb02
-"%s is installed.","%s ist installiert.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,3b3035730d9f0a06394943352d44a0c0
-"%s is not installed.","%s ist nicht installiert.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,bde4bb4255f361155430aa63e8d080e7
-"Install now","Jetzt installieren",,site/modules/ScheduledPageActions/ScheduledPageActions.module,edf9185ad48a0b1274fd4f19c7d42d54
-"%s is not available.","%s ist nicht verfügbar.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,1f836fff06cee6f56412cd841adb6999
-Download,Herunterladen,,site/modules/ScheduledPageActions/ScheduledPageActions.module,801ab24683a4a8c433c6eb40c48bcd9d
-"Add this line to the crontab of the web server user (%s) to check for due actions every minute:","Füge diese Zeile in die Crontab des Webserver-Benutzers (%s) ein, um jede Minute nach fälligen Aktionen zu suchen:",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9562db71c872c742c364defb1036f7c8
-"The cron job can also be used in addition to LazyCron or ProcessCronJobs.","Der Cronjob kann auch zusätzlich zu LazyCron oder ProcessCronJobs verwendet werden.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,9ffcb88f008ab59c517e4747286e0094
+Templates,Templates,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,7df96b18c230f90ada0a9e2307226338
+"Pages using these templates get a “Schedule” tab in the page editor.","Seiten mit diesen Templates erhalten im Seiteneditor einen Tab „Zeitplan“.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,0eecd15c2a29f265ff99dd5234b63e44
+Actions,Aktionen,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,06df33001c1d7187fdd81ea1f5b277aa
+"Only enabled actions can be scheduled. Pending actions of disabled actions fail when they are due.","Nur aktivierte Aktionen können geplant werden. Geplante Aktionen deaktivierter Aktionen schlagen fehl, sobald sie fällig sind.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,4989bb46864f0d6da8bdd1ad25170e8b
+"Custom actions are registered with a hook, see README.","Eigene Aktionen werden per Hook registriert, siehe README.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,87da7fd0f525de813f9325427a715c08
+"Users need the permission “scheduled-page-actions” and, at the time they schedule an action, the permission for the action itself.","Benutzer benötigen die Berechtigung „scheduled-page-actions“ und zum Zeitpunkt der Planung die Berechtigung für die Aktion selbst.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,334a1733e0ac59c78887f55d29426158
+Execution,Ausführung,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,8f44785c8c19412c5b6611db30984514
+Trigger,Auslöser,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,f698f67f5666aff10729d8a1cb1c14d2
+"What executes the due actions?","Was führt die fälligen Aktionen aus?",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,60fcc3f25d53e57a8945c7c18e544fc0
+"LazyCron (triggered by page views)","LazyCron (durch Seitenaufrufe ausgelöst)",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,e92ac4b2916e8d10ac611ac7ece6ea7b
+"ProcessCronJobs module","Modul ProcessCronJobs",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,cbd680e38274e2f9f674b933edce59c6
+"Real cron job (cron.php)","Echter Cronjob (cron.php)",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,9f4779a839afa50e35d2df92b42f4e3e
+"LazyCron is triggered by page views, so on sites with little traffic actions may be executed later than scheduled.","LazyCron wird durch Seitenaufrufe ausgelöst, auf Seiten mit wenig Traffic werden Aktionen daher eventuell später als geplant ausgeführt.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,075042071d602bd4a151079bf7fefa1f
+"The module registers the cron job “%s”, which can be monitored in the ProcessCronJobs admin.","Das Modul registriert den Cronjob „%s“, der im ProcessCronJobs-Admin überwacht werden kann.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,de4c5fe5e65b4d3e92804ab7acecbec6
+Interval,Intervall,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,d16dd01adf735ed9b87eebff5fc39ce5
+Details,Details,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,3ec365dd533ddb7ef3d1c111186ce872
+"Delete executed actions after (days)","Ausgeführte Aktionen löschen nach (Tagen)",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,ca38fd3ecdc36d6979741a75ab53531a
+"“0” deletes actions right after execution, “-1” never deletes them.","„0“ löscht Aktionen direkt nach der Ausführung, „-1“ löscht sie nie.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,4eceb8b85793f051fa6d91336fe7cb02
+"%s is installed.","%s ist installiert.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,3b3035730d9f0a06394943352d44a0c0
+"%s is not installed.","%s ist nicht installiert.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,bde4bb4255f361155430aa63e8d080e7
+"Install now","Jetzt installieren",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,edf9185ad48a0b1274fd4f19c7d42d54
+"%s is not available.","%s ist nicht verfügbar.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,1f836fff06cee6f56412cd841adb6999
+Download,Herunterladen,,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,801ab24683a4a8c433c6eb40c48bcd9d
+"Add this line to the crontab of the web server user (%s) to check for due actions every minute:","Füge diese Zeile in die Crontab des Webserver-Benutzers (%s) ein, um jede Minute nach fälligen Aktionen zu suchen:",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,9562db71c872c742c364defb1036f7c8
+"The cron job can also be used in addition to LazyCron or ProcessCronJobs.","Der Cronjob kann auch zusätzlich zu LazyCron oder ProcessCronJobs verwendet werden.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,9ffcb88f008ab59c517e4747286e0094
 "direct (on every call of the cron path)","direkt (bei jedem Aufruf des Cron-Pfads)",,site/modules/ScheduledPageActions/ScheduledPageActions.module,cbc2af87ca21b4157d2c481047ef101e
-"ProcessCronJobs needs a real cron job that calls its path, e.g. every minute:","ProcessCronJobs benötigt einen echten Cronjob, der seinen Pfad aufruft, z. B. jede Minute:",,site/modules/ScheduledPageActions/ScheduledPageActions.module,4e8272d8fec494f7c2f58882115b90ff
-"The interval limits how often the job runs, “direct” runs it on every call.","Das Intervall begrenzt, wie oft der Job läuft, „direkt“ führt ihn bei jedem Aufruf aus.",,site/modules/ScheduledPageActions/ScheduledPageActions.module,2dec7a98e68c8101217aab85cb657851
+"direct (on every call of the cron path)","direkt (bei jedem Aufruf des Cron-Pfads)",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,cbc2af87ca21b4157d2c481047ef101e
+"ProcessCronJobs needs a real cron job that calls its path, e.g. every minute:","ProcessCronJobs benötigt einen echten Cronjob, der seinen Pfad aufruft, z. B. jede Minute:",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,4e8272d8fec494f7c2f58882115b90ff
+"The interval limits how often the job runs, “direct” runs it on every call.","Das Intervall begrenzt, wie oft der Job läuft, „direkt“ führt ihn bei jedem Aufruf aus.",,site/modules/ScheduledPageActions/ScheduledPageActionsConfig.php,2dec7a98e68c8101217aab85cb657851
 "Scheduled Page Actions","Geplante Seitenaktionen",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,280cb515d3d212339d3a888d69db8a4f
 "Overview of all scheduled page actions.","Übersicht aller geplanten Seitenaktionen.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,5eed0448e2454487478c1ca9367d7693
 "The action “%s” was executed.","Die Aktion „%s“ wurde ausgeführt.",,site/modules/ScheduledPageActions/ProcessScheduledPageActions.module,0a6221827bcaba6c8757bef196c88591
