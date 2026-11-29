@@ -195,11 +195,11 @@ class ScheduledPageActionsConfig extends ModuleConfig {
 		$f = $modules->get('InputfieldSelect');
 		$f->attr('name', 'interval');
 		$f->label = $this->_('Details');
-		foreach(ScheduledPageActions::intervals as $name) $f->addOption($name, $name);
 		// "direct" only exists for ProcessCronJobs (ScheduledPageActions.js toggles it)
 		$directAttrs = ['data-trigger' => ScheduledPageActions::triggerProcessCronJobs];
 		if($trigger !== ScheduledPageActions::triggerProcessCronJobs) $directAttrs['disabled'] = 'disabled';
 		$f->addOption(ScheduledPageActions::intervalDirect, $this->_('direct (on every call of the cron path)'), $directAttrs);
+		foreach(ScheduledPageActions::intervals as $name) $f->addOption($name, $name);
 		$this->keepValue($f, $trigger === ScheduledPageActions::triggerProcessCronJobs ? $module->interval : $module->getLazyCronInterval());
 		$f->prependMarkup = $prepend;
 		$f->appendMarkup = '</div>';
